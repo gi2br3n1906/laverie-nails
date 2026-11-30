@@ -37,7 +37,7 @@ class UpdateProductRequest extends FormRequest
             'available_lengths.*' => ['string', Rule::in(['Short', 'Medium', 'Long'])],
             'is_active' => ['sometimes', 'boolean'],
             'images' => ['nullable', 'array', 'max:8'],
-            'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
             'primary_image_id' => [
                 'nullable',
                 'integer',

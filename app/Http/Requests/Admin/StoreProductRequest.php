@@ -31,7 +31,7 @@ class StoreProductRequest extends FormRequest
             'available_lengths.*' => ['string', Rule::in(['Short', 'Medium', 'Long'])],
             'is_active' => ['sometimes', 'boolean'],
             'images' => ['nullable', 'array', 'max:8'],
-            'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
             'new_primary_image_index' => ['nullable', 'integer', 'min:0'],
         ];
     }

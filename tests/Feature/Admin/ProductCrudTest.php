@@ -74,6 +74,55 @@ class ProductCrudTest extends TestCase
         $this->assertDatabaseCount('products', 0);
     }
 
+    public function test_invalid_product_image_and_variant_entries_render_errors_after_redirect(): void
+    {
+        $createUrl = route('admin.products.create');
+
+        $this->actingAs($this->admin())->from($createUrl)->followingRedirects()->post('/admin/products', [
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Pearl Muse',
+            'description' => 'A pearl set.',
+            'price' => '175000.00',
+            'available_sizes' => ['XL'],
+            'available_lengths' => ['Extra Long'],
+            'images' => [UploadedFile::fake()->create('manual.pdf', 50, 'application/pdf')],
+        ])->assertOk()
+            ->assertViewIs('admin.products.create')
+            ->assertSee('The images.0 field must be an image.')
+            ->assertSee('The selected available_sizes.0 is invalid.')
+            ->assertSee('The selected available_lengths.0 is invalid.');
+
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_creating_and_updating_products_enforces_the_20_mb_limit_per_image(): void
+    {
+        Storage::fake('public');
+        $product = Product::factory()->create();
+        $payload = [
+            'category_id' => $product->category_id,
+            'name' => 'Pearl Muse',
+            'description' => 'A pearl set.',
+            'price' => '175000.00',
+            'stock' => 0,
+        ];
+        $this->actingAs($this->admin());
+
+        foreach ([['POST', '/admin/products'], ['PUT', route('admin.products.update', $product)]] as [$method, $url]) {
+            $this->json($method, $url, $payload + [
+                'images' => [UploadedFile::fake()->image('front.jpg')->size(20481)],
+            ])->assertUnprocessable()->assertJsonValidationErrors('images.0');
+
+            $this->call($method, $url, $payload + [
+                'images' => [UploadedFile::fake()->image('front.jpg')->size(20480)],
+            ])->assertRedirect(route('admin.products.index'))->assertSessionHasNoErrors();
+
+            $payload['name'] = 'Updated Pearl Muse';
+        }
+
+        $this->assertDatabaseCount('product_images', 2);
+    }
+
     public function test_admin_upload_resizes_and_compresses_a_large_jpeg_to_webp(): void
     {
         $this->requireWebpSupport();
