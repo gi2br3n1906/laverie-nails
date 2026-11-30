@@ -35,7 +35,8 @@ class InformationalPageController extends Controller
     public function guidance(): View
     {
         return view('guidance', [
-            'guidanceVideoUrl' => $this->youtubeEmbedUrl((string) Setting::get('guidance.video_url', '')),
+            'guidanceVideoUrl' => $this->youtubeEmbedUrl((string) Setting::get('guidance.video_url', ''))
+                ?? 'https://www.youtube.com/embed/uzg8ZE37elI',
         ]);
     }
 
@@ -48,7 +49,7 @@ class InformationalPageController extends Controller
             $videoId = trim((string) ($parts['path'] ?? ''), '/');
         } elseif ($host === 'youtube.com' || str_ends_with($host, '.youtube.com')) {
             parse_str((string) ($parts['query'] ?? ''), $query);
-            $videoId = isset($query['v']) ? (string) $query['v'] : '';
+            $videoId = is_string($query['v'] ?? null) ? $query['v'] : '';
 
             if ($videoId === '' && preg_match('#^/(?:embed|shorts)/([^/?]+)#', (string) ($parts['path'] ?? ''), $matches)) {
                 $videoId = $matches[1];

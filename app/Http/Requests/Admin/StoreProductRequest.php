@@ -6,7 +6,6 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\UserRole;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -23,7 +22,6 @@ class StoreProductRequest extends FormRequest
         return [
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
             'name' => ['required', 'string', 'max:150'],
-            'slug' => ['required', 'string', 'max:170', Rule::unique('products', 'slug')],
             'description' => ['required', 'string', 'max:5000'],
             'price' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'stock' => ['required', 'integer', 'min:0', 'max:1000000'],
@@ -42,10 +40,10 @@ class StoreProductRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            $index = $this->integer('new_primary_image_index');
             $images = $this->file('images', []);
 
-            if ($this->filled('new_primary_image_index') && $index >= count($images)) {
+            if ($this->filled('new_primary_image_index') && ! $validator->errors()->has('new_primary_image_index')
+                && $this->integer('new_primary_image_index') >= (is_array($images) ? count($images) : 0)) {
                 $validator->errors()->add('new_primary_image_index', 'The selected primary image is invalid.');
             }
         }];
@@ -54,7 +52,7 @@ class StoreProductRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'slug' => Str::slug((string) $this->input('name')),
+            'stock' => $this->input('stock') ?? 0,
             'is_active' => $this->boolean('is_active'),
         ]);
     }

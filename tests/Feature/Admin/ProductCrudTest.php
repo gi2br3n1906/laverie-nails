@@ -73,6 +73,96 @@ class ProductCrudTest extends TestCase
         $this->assertDatabaseCount('products', 0);
     }
 
+    public function test_admin_can_create_product_with_a_duplicate_name_and_an_image_without_stock_or_status(): void
+    {
+        $disk = Storage::fake('public');
+        $existing = Product::factory()->create(['name' => 'Pearl Muse', 'slug' => 'pearl-muse']);
+        $this->assertFalse($disk->directoryExists('products'));
+
+        $this->actingAs($this->admin())->post(route('admin.products.store'), [
+            'category_id' => $existing->category_id,
+            'name' => 'Pearl Muse',
+            'description' => 'A second pearl set.',
+            'price' => '175000.00',
+            'images' => [UploadedFile::fake()->image('front.jpg')],
+        ])->assertRedirect(route('admin.products.index'))->assertSessionHasNoErrors();
+
+        $product = Product::query()->where('slug', 'pearl-muse-2')->sole();
+        $this->assertSame(0, $product->stock);
+        $this->assertFalse($product->is_active);
+        $image = $product->images()->sole();
+        $this->assertTrue($image->is_primary);
+        $disk->assertExists($image->image_path);
+
+        $this->put(route('admin.products.update', $product), [
+            'category_id' => $product->category_id,
+            'name' => $product->name,
+            'description' => $product->description,
+            'price' => $product->price,
+            'stock' => $product->stock,
+        ])->assertRedirect(route('admin.products.index'))->assertSessionHasNoErrors();
+        $this->assertSame('pearl-muse-2', $product->refresh()->slug);
+    }
+
+    public function test_product_upload_directory_failure_returns_a_validation_error(): void
+    {
+        $disk = Storage::fake('public');
+        $disk->put('products', 'file blocking the upload directory');
+        $payload = [
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Pearl Muse',
+            'description' => 'A pearl set.',
+            'price' => '175000.00',
+            'images' => [UploadedFile::fake()->image('front.jpg')],
+        ];
+
+        $this->actingAs($this->admin())->post(route('admin.products.store'), $payload, ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('images');
+
+        $this->from(route('admin.products.create'))->post(route('admin.products.store'), $payload)
+            ->assertRedirect(route('admin.products.create'))
+            ->assertSessionHasErrors('images');
+        $this->get(route('admin.products.create'))->assertOk()->assertSee('Folder gambar produk tidak dapat dibuat.');
+
+        $this->assertDatabaseCount('products', 0);
+        $this->assertDatabaseCount('product_images', 0);
+    }
+
+    public function test_a_single_file_instead_of_an_image_array_returns_validation_errors(): void
+    {
+        $this->actingAs($this->admin())->post(route('admin.products.store'), [
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Pearl Muse',
+            'description' => 'A pearl set.',
+            'price' => '175000.00',
+            'images' => UploadedFile::fake()->image('front.jpg'),
+            'new_primary_image_index' => 0,
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('images');
+
+        $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_failed_image_write_cleans_up_earlier_uploads(): void
+    {
+        $disk = Storage::fake('public');
+        $first = UploadedFile::fake()->image('front.jpg');
+        $second = UploadedFile::fake()->image('detail.jpg');
+        $disk->makeDirectory('products/'.$second->hashName());
+
+        $this->actingAs($this->admin())->post(route('admin.products.store'), [
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Pearl Muse',
+            'description' => 'A pearl set.',
+            'price' => '175000.00',
+            'images' => [$first, $second],
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('images');
+
+        $disk->assertMissing('products/'.$first->hashName());
+        $this->assertDatabaseCount('products', 0);
+        $this->assertDatabaseCount('product_images', 0);
+    }
+
     public function test_admin_can_update_product_and_select_an_existing_primary_image(): void
     {
         Storage::fake('public');

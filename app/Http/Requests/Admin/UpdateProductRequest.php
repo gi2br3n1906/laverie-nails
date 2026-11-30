@@ -51,10 +51,10 @@ class UpdateProductRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            $index = $this->integer('new_primary_image_index');
             $images = $this->file('images', []);
 
-            if ($this->filled('new_primary_image_index') && $index >= count($images)) {
+            if ($this->filled('new_primary_image_index') && ! $validator->errors()->has('new_primary_image_index')
+                && $this->integer('new_primary_image_index') >= (is_array($images) ? count($images) : 0)) {
                 $validator->errors()->add('new_primary_image_index', 'The selected primary image is invalid.');
             }
         }];
@@ -62,8 +62,17 @@ class UpdateProductRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        /** @var Product $product */
+        $product = $this->route('product');
+        $name = $this->input('name');
+        $slug = $product->slug;
+
+        if (is_string($name) && $name !== $product->name) {
+            $slug = substr(Str::slug($name) ?: 'produk', 0, 150);
+        }
+
         $this->merge([
-            'slug' => Str::slug((string) $this->input('name')),
+            'slug' => $slug,
             'is_active' => $this->boolean('is_active'),
         ]);
     }

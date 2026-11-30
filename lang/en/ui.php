@@ -194,9 +194,7 @@ return [
         'measure_2' => 'Measure 2 — Paper / Washi Tape & Ruler',
         'measure_2_copy' => 'Hold a piece of paper or washi tape against your nail bed, following the natural curvature of your nail without pulling it tight. Mark the two widest points of your nail with a pen, then use a ruler to measure the distance between the marks.',
         'measure_2_alt' => 'Measure 2 step :number: mark and measure the widest points of the nail bed',
-        'video_heading' => 'video tutorial',
-        'video_soon' => 'Video tutorial coming soon',
-        'video_copy' => 'Our step-by-step video is being prepared by the Laverie team. In the meantime, follow the illustrated guide above.',
+        'video_heading' => 'Video Tutorial',
         'input_cta' => 'Input Data',
     ],
 

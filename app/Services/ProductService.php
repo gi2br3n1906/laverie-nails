@@ -7,13 +7,19 @@ namespace App\Services;
 use App\Models\Product;
 use App\Models\ProductImage;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 use Throwable;
 
 class ProductService
 {
     private const DISK = 'public';
+
+    private const IMAGE_DIRECTORY = 'products';
 
     public function __construct(private readonly ConnectionInterface $database) {}
 
@@ -23,6 +29,7 @@ class ProductService
      */
     public function create(array $attributes, array $images, ?int $primaryIndex): Product
     {
+        $attributes['slug'] = $this->uniqueSlug($attributes['name']);
         $paths = $this->storeImages($images);
 
         try {
@@ -40,8 +47,16 @@ class ProductService
 
                 return $product->load(['category', 'images']);
             });
+        } catch (UniqueConstraintViolationException $exception) {
+            $this->discardImages($paths);
+
+            if (Product::query()->where('slug', $attributes['slug'])->exists()) {
+                throw ValidationException::withMessages(['slug' => 'Slug produk baru saja digunakan. Silakan simpan ulang.']);
+            }
+
+            throw $exception;
         } catch (Throwable $exception) {
-            Storage::disk(self::DISK)->delete($paths);
+            $this->discardImages($paths);
             throw $exception;
         }
     }
@@ -95,7 +110,7 @@ class ProductService
                 return $product->refresh()->load(['category', 'images']);
             });
         } catch (Throwable $exception) {
-            Storage::disk(self::DISK)->delete($paths);
+            $this->discardImages($paths);
             throw $exception;
         }
     }
@@ -134,15 +149,70 @@ class ProductService
         $product->images()->whereKey($imageId)->update(['is_primary' => true]);
     }
 
+    private function uniqueSlug(string $name): string
+    {
+        $base = substr(Str::slug($name) ?: 'produk', 0, 150);
+        $slug = $base;
+
+        for ($suffix = 2; Product::query()->where('slug', $slug)->exists(); $suffix++) {
+            $slug = $base.'-'.$suffix;
+        }
+
+        return $slug;
+    }
+
     /**
      * @param  list<UploadedFile>  $images
      * @return list<string>
      */
     private function storeImages(array $images): array
     {
-        return array_values(array_map(
-            fn (UploadedFile $image): string => $image->store('products', self::DISK),
-            $images,
-        ));
+        if ($images === []) {
+            return [];
+        }
+
+        $paths = [];
+
+        try {
+            $disk = Storage::disk(self::DISK);
+
+            if (! $disk->makeDirectory(self::IMAGE_DIRECTORY)) {
+                throw ValidationException::withMessages(['images' => 'Folder gambar produk tidak dapat dibuat. Hubungi pengelola server.']);
+            }
+
+            foreach ($images as $image) {
+                $name = $image->hashName();
+                $paths[] = self::IMAGE_DIRECTORY.'/'.$name;
+
+                if ($disk->putFileAs(self::IMAGE_DIRECTORY, $image, $name) === false) {
+                    throw ValidationException::withMessages(['images' => 'Gambar produk gagal disimpan. Coba unggah ulang atau hubungi pengelola server.']);
+                }
+            }
+        } catch (FilesystemException $exception) {
+            $this->discardImages($paths);
+            report($exception);
+
+            throw ValidationException::withMessages(['images' => 'Penyimpanan gambar produk tidak dapat diakses. Hubungi pengelola server.']);
+        } catch (Throwable $exception) {
+            $this->discardImages($paths);
+
+            throw $exception;
+        }
+
+        return $paths;
+    }
+
+    /** @param list<string> $paths */
+    private function discardImages(array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+
+        try {
+            Storage::disk(self::DISK)->delete($paths);
+        } catch (FilesystemException $exception) {
+            report($exception);
+        }
     }
 }

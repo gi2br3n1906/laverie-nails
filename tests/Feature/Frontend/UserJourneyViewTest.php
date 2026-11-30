@@ -14,15 +14,17 @@ class UserJourneyViewTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guidance_page_is_public_and_contains_manual_visual_guidance_with_video_placeholder(): void
+    public function test_guidance_page_is_public_and_contains_manual_visual_guidance_with_youtube_video(): void
     {
-        $this->get(route('guidance'))
+        $response = $this->get(route('guidance'))
             ->assertOk()
             ->assertSee('How to Measure Your Nails')
             ->assertSee('a quick and easy guide to ensure your press on nails fit comfortably and look stunning')
-            ->assertSee('video tutorial')
-            ->assertSee('Video tutorial coming soon')
-            ->assertSee('data-guidance-video-placeholder', false)
+            ->assertSee('>Video Tutorial</h2>', false)
+            ->assertSee('aspect-video w-full overflow-hidden rounded-2xl', false)
+            ->assertSee('src="https://www.youtube.com/embed/uzg8ZE37elI" title="LAVERIE SIZING GUIDE" loading="lazy"', false)
+            ->assertSee('allowfullscreen', false)
+            ->assertDontSee('data-guidance-video-placeholder', false)
             ->assertSeeInOrder(['Measure 1 — Measuring Tape', 'A1.webp', 'A2.webp', 'A3.webp', 'Measure 2 — Paper / Washi Tape & Ruler', 'B1.webp', 'B2.webp', 'B3.webp'])
             ->assertSee('data-guidance-image-grid="measure-1"', false)
             ->assertSee('data-guidance-image-grid="measure-2"', false)
@@ -35,12 +37,16 @@ class UserJourneyViewTest extends TestCase
             ->assertDontSee('Step two')
             ->assertDontSee('<video', false)
             ->assertDontSee('tutorial-sizing.mp4', false)
-            ->assertSeeInOrder(['data-guidance-video-placeholder', 'Input Data'], false)
+            ->assertSeeInOrder(['B3.webp', '>Video Tutorial</h2>', 'data-guidance-video', 'Input Data'], false)
             ->assertSee('data-guidance-input-cta', false)
             ->assertSee('href="'.route('measurements.create').'"', false)
             ->assertDontSee('Mulai pengukuran')
             ->assertDontSee('Tiga langkah')
             ->assertDontSee('Persiapkan, ukur, lalu catat');
+
+        preg_match_all('/<h2 class="([^"]+)">(?:Measure [12] — [^<]+|Video Tutorial)<\/h2>/', $response->getContent(), $headings);
+        $this->assertCount(3, $headings[1]);
+        $this->assertSame([$headings[1][0]], array_values(array_unique($headings[1])));
     }
 
     public function test_guidance_page_renders_the_measurement_methods_in_indonesian(): void
@@ -50,6 +56,7 @@ class UserJourneyViewTest extends TestCase
             ->assertOk()
             ->assertSee('Pengukuran 1 — Pita Ukur')
             ->assertSee('Pengukuran 2 — Kertas / Washi Tape & Penggaris')
+            ->assertSee('>Video Tutorial</h2>', false)
             ->assertSee('Letakkan pita ukur secara horizontal melintasi bagian terlebar dari dasar kuku Anda, mengikuti lengkungan alami kuku.')
             ->assertSee('Tempelkan selembar kertas atau washi tape pada dasar kuku Anda, mengikuti lengkungan alami kuku tanpa menariknya terlalu kencang.')
             ->assertSee('A1.webp')

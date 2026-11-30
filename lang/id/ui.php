@@ -194,9 +194,7 @@ return [
         'measure_2' => 'Pengukuran 2 — Kertas / Washi Tape & Penggaris',
         'measure_2_copy' => 'Tempelkan selembar kertas atau washi tape pada dasar kuku Anda, mengikuti lengkungan alami kuku tanpa menariknya terlalu kencang. Tandai dua titik terlebar kuku Anda dengan pulpen, lalu gunakan penggaris untuk mengukur jarak di antara kedua tanda tersebut.',
         'measure_2_alt' => 'Tahap Pengukuran 2 :number: tandai dan ukur bagian terlebar dasar kuku',
-        'video_heading' => 'video tutorial',
-        'video_soon' => 'Video tutorial segera hadir',
-        'video_copy' => 'Tim Laverie sedang menyiapkan video langkah demi langkah. Sementara itu, ikuti panduan bergambar di atas.',
+        'video_heading' => 'Video Tutorial',
         'input_cta' => 'Input Data',
     ],
 
