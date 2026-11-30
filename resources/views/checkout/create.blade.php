@@ -36,7 +36,7 @@
             method="POST"
             data-checkout-form
             data-order-subtotal="{{ $subtotal }}"
-            data-order-discount="{{ $discount }}"
+            data-order-discount="{{ $discount + $newsletterDiscount }}"
             data-shipping-rates='@json($shippingRates)'
             data-java-provinces='@json($javaProvinces)'
         >
@@ -53,7 +53,7 @@
                         </div>
                         <div>
                             <label class="text-sm font-semibold text-[#0C1C39]" for="customer_email">{{ __('ui.checkout.email') }}</label>
-                            <input class="{{ $fieldClass }}" id="customer_email" name="customer_email" type="email" value="{{ old('customer_email', auth()->user()?->email) }}" autocomplete="email" placeholder="{{ __('ui.checkout.email_placeholder') }}" required>
+                            <input class="{{ $fieldClass }}" id="customer_email" name="customer_email" type="email" value="{{ old('customer_email', auth()->user()?->email ?? $newsletterEmail) }}" autocomplete="email" placeholder="{{ __('ui.checkout.email_placeholder') }}" required>
                             <x-input-error class="mt-2" :messages="$errors->get('customer_email')" />
                         </div>
                         <div>
@@ -113,7 +113,13 @@
                     @if ($coupon && $discount > 0)
                         <div class="flex justify-between gap-4 text-[#DDE6F0]">
                             <dt>{{ __('ui.checkout.discount') }} ({{ $coupon['code'] }})</dt>
-                            <dd>−Rp {{ number_format($discount, 0, ',', '.') }}</dd>
+                            <dd>−Rp {{ number_format(max(0, $discount - $newsletterDiscount), 0, ',', '.') }}</dd>
+                        </div>
+                    @endif
+                    @if ($newsletterDiscount > 0)
+                        <div class="flex justify-between gap-4 text-[#DDE6F0]" data-newsletter-discount>
+                            <dt>{{ __('ui.checkout.newsletter_discount') }}</dt>
+                            <dd>−Rp {{ number_format($newsletterDiscount, 0, ',', '.') }}</dd>
                         </div>
                     @endif
                     <div class="flex justify-between gap-4 text-[#DDE6F0]">
@@ -122,7 +128,7 @@
                     </div>
                     <div class="flex items-end justify-between gap-4 border-t border-white/20 pt-5">
                         <dt class="font-display text-2xl">{{ __('ui.checkout.total') }}</dt>
-                        <dd class="text-lg font-semibold" data-order-total>Rp {{ number_format($subtotal - $discount + ($shippingQuote['cost'] ?? 0), 0, ',', '.') }}</dd>
+                        <dd class="text-lg font-semibold" data-order-total>Rp {{ number_format($subtotal - $discount - $newsletterDiscount + ($shippingQuote['cost'] ?? 0), 0, ',', '.') }}</dd>
                     </div>
                 </dl>
                 <p class="mt-4 text-xs leading-5 text-[#DDE6F0]">{{ __('ui.checkout.shipping_included') }}</p>

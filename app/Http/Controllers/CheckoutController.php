@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Notifications\OrderPaid;
 use App\Services\CartService;
 use App\Services\CheckoutService;
+use App\Services\NewsletterService;
 use App\Services\OrderNotifier;
 use App\Services\PaymentService;
 use App\Services\PaymentStatusService;
@@ -31,7 +32,7 @@ class CheckoutController extends Controller
         private readonly ShippingRateService $shippingRates,
     ) {}
 
-    public function create(Request $request, CartService $cartService): View|RedirectResponse
+    public function create(Request $request, CartService $cartService, NewsletterService $newsletter): View|RedirectResponse
     {
         $owner = CartOwner::fromRequest($request);
         $items = $cartService->items($owner)->where('is_selected', true)->values();
@@ -60,17 +61,24 @@ class CheckoutController extends Controller
         $shippingQuote = $provinceCode !== '' && array_key_exists($provinceCode, config('regions.provinces', []))
             ? $this->shippingRates->quote($provinceCode)
             : null;
+        $newsletterEmail = $request->old('customer_email', $request->session()->get('newsletter_email') ?? $user?->email);
+        $newsletterDiscount = min(
+            $newsletter->recordContext($user?->id, $newsletterEmail, intdiv($cartState['subtotal'], 100))['discount'],
+            max(0, intdiv($cartState['subtotal'] - $cartState['discount'], 100)),
+        );
 
         return view('checkout.create', [
             'items' => $items,
             'subtotal' => intdiv($cartState['subtotal'], 100),
             'discount' => intdiv($cartState['discount'], 100),
+            'newsletterDiscount' => $newsletterDiscount,
             'coupon' => $cartState['coupon'],
             'provinces' => config('regions.provinces', []),
             'selectedRegion' => $selectedRegion,
             'shippingQuote' => $shippingQuote,
             'shippingRates' => $this->shippingRates->rates(),
             'javaProvinces' => config('shipping.java_provinces', []),
+            'newsletterEmail' => $newsletterEmail,
         ]);
     }
 

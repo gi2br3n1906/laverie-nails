@@ -115,6 +115,11 @@
 
                 <dl class="mt-7 space-y-3 border-t border-white/20 pt-6 text-sm">
                     <div class="flex justify-between gap-4 text-[#DDE6F0]"><dt>Subtotal</dt><dd>Rp {{ number_format($order->subtotal, 0, ',', '.') }}</dd></div>
+                    @if ($order->discount_amount > 0)
+                        @if ($order->coupon_code && $order->discount_amount > $order->newsletter_discount_amount)<div class="flex justify-between gap-4 text-[#DDE6F0]"><dt>{{ __('ui.checkout.discount') }} ({{ $order->coupon_code }})</dt><dd>−Rp {{ number_format($order->discount_amount - $order->newsletter_discount_amount, 0, ',', '.') }}</dd></div>@endif
+                        @if ($order->newsletter_discount_amount > 0)<div class="flex justify-between gap-4 text-[#DDE6F0]"><dt>{{ __('ui.checkout.newsletter_discount') }}</dt><dd>−Rp {{ number_format($order->newsletter_discount_amount, 0, ',', '.') }}</dd></div>@endif
+                        @if ($order->newsletter_discount_amount === 0 && ! $order->coupon_code)<div class="flex justify-between gap-4 text-[#DDE6F0]"><dt>{{ __('ui.checkout.discount') }}</dt><dd>−Rp {{ number_format($order->discount_amount, 0, ',', '.') }}</dd></div>@endif
+                    @endif
                     <div class="flex justify-between gap-4 text-[#DDE6F0]"><dt>Ongkir</dt><dd>{{ $order->shipping_cost > 0 ? 'Rp '.number_format($order->shipping_cost, 0, ',', '.') : ($order->shipping_zone ? 'Gratis' : 'Dibayar saat terima') }}</dd></div>
                     <div class="flex justify-between gap-4 border-t border-white/20 pt-4 font-semibold"><dt>Total</dt><dd>Rp {{ number_format($order->grand_total, 0, ',', '.') }}</dd></div>
                 </dl>

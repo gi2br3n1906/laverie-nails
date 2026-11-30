@@ -121,4 +121,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(Order::class);
     }
+
+    /** @return HasMany<NewsletterSubscriber, $this> */
+    public function newsletterSubscriptions(): HasMany
+    {
+        return $this->hasMany(NewsletterSubscriber::class);
+    }
 }

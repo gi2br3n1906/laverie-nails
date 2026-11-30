@@ -37,6 +37,11 @@
         </div>
         <dl class="ml-auto mt-8 max-w-sm space-y-3 border-t border-[#92A1B5]/40 pt-5 text-sm">
             <div class="flex justify-between"><dt>{{ __('ui.checkout.subtotal') }}</dt><dd>Rp {{ number_format($order->subtotal, 0, ',', '.') }}</dd></div>
+            @if ($order->discount_amount > 0)
+                @if ($order->coupon_code && $order->discount_amount > $order->newsletter_discount_amount)<div class="flex justify-between"><dt>{{ __('ui.checkout.discount') }} ({{ $order->coupon_code }})</dt><dd>−Rp {{ number_format($order->discount_amount - $order->newsletter_discount_amount, 0, ',', '.') }}</dd></div>@endif
+                @if ($order->newsletter_discount_amount > 0)<div class="flex justify-between"><dt>{{ __('ui.checkout.newsletter_discount') }}</dt><dd>−Rp {{ number_format($order->newsletter_discount_amount, 0, ',', '.') }}</dd></div>@endif
+                @if ($order->newsletter_discount_amount === 0 && ! $order->coupon_code)<div class="flex justify-between"><dt>{{ __('ui.checkout.discount') }}</dt><dd>−Rp {{ number_format($order->discount_amount, 0, ',', '.') }}</dd></div>@endif
+            @endif
                         <div class="flex justify-between"><dt>{{ __('ui.checkout.shipping_label') }}</dt><dd>{{ $order->shipping_cost > 0 ? 'Rp '.number_format($order->shipping_cost, 0, ',', '.') : ($order->shipping_zone ? __('ui.tracking.free') : __('ui.tracking.pay_on_delivery')) }}</dd></div>
                         <div class="flex justify-between text-base font-bold text-[#0C1C39]"><dt>{{ __('ui.checkout.total') }}</dt><dd>Rp {{ number_format($order->grand_total, 0, ',', '.') }}</dd></div>
         </dl>

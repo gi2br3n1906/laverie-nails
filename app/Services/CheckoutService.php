@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\CartItem;
 use App\Models\Coupon;
+use App\Models\NewsletterSubscriber;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -22,6 +23,7 @@ class CheckoutService
         private readonly PaymentService $paymentService,
         private readonly OrderNotifier $notifier,
         private readonly ShippingRateService $shippingRates,
+        private readonly NewsletterService $newsletterService,
     ) {}
 
     /** @param  array{province_code: string, province_name: string, regency_code: string, regency_name: string, district_code: string, district_name: string, village_code: string, village_name: string, customer_name: string, customer_email: string, customer_phone: string, shipping_address: string, order_notes?: string|null}  $customerData */
@@ -66,7 +68,20 @@ class CheckoutService
                 }
             }
 
-            $discountAmount = $coupon?->discountFor($subtotal) ?? 0;
+            $eligibleEmail = $this->newsletterService->eligibleEmail($owner->userId, $customerData['customer_email']);
+            $subscriber = $eligibleEmail === null ? null : NewsletterSubscriber::query()
+                ->eligibleForFirstOrderDiscount()
+                ->where('email', $eligibleEmail)
+                ->lockForUpdate()
+                ->first();
+            if ($subscriber !== null && $this->newsletterService->hasOrderHistory($owner->userId, $eligibleEmail)) {
+                $subscriber = null;
+            }
+            $couponDiscount = $coupon?->discountFor($subtotal) ?? 0;
+            $newsletterDiscount = $subscriber === null
+                ? 0
+                : min(intdiv($subtotal, 10), max(0, $subtotal - $couponDiscount));
+            $discountAmount = $couponDiscount + $newsletterDiscount;
             $shipping = $this->shippingRates->quote($customerData['province_code']);
             $order = Order::query()->create([
                 ...$owner->orderAttributes(),
@@ -91,6 +106,7 @@ class CheckoutService
                 'subtotal' => $subtotal,
                 'coupon_code' => $coupon?->code,
                 'discount_amount' => $discountAmount,
+                'newsletter_discount_amount' => $newsletterDiscount,
                 'grand_total' => $subtotal - $discountAmount + $shipping['cost'],
             ]);
 
@@ -142,6 +158,10 @@ class CheckoutService
 
             $order->setRelation('items', $order->items()->get());
             $order->update(['snap_token' => $this->paymentService->createSnapToken($order)]);
+
+            if ($newsletterDiscount > 0 && $subscriber !== null) {
+                $subscriber->update(['redeemed_at' => now(), 'redeemed_order_id' => $order->id]);
+            }
 
             return $order->refresh()->load('items');
         }, 3);

@@ -40,7 +40,10 @@ class PaymentService
                 'id' => 'DISCOUNT',
                 'price' => -$order->discount_amount,
                 'quantity' => 1,
-                'name' => 'Diskon ('.$order->coupon_code.')',
+                'name' => collect([
+                    $order->coupon_code ? 'Diskon ('.$order->coupon_code.')' : null,
+                    $order->newsletter_discount_amount > 0 ? 'Newsletter First Order Discount (10%)' : null,
+                ])->filter()->implode(' + ') ?: 'Diskon',
             ];
         }
 

@@ -62,6 +62,9 @@ return [
         'email' => 'Alamat email',
         'sign_up' => 'daftar',
         'newsletter_aria' => 'Daftar buletin',
+        'newsletter_discount_active' => 'Diskon 10% pesanan pertama aktif untuk email ini.',
+        'newsletter_already_subscribed' => 'Email ini sudah terdaftar di newsletter.',
+        'newsletter_already_redeemed' => 'Email ini sudah terdaftar dan diskon pesanan pertamanya telah digunakan.',
         'copyright' => 'Koleksi resmi single-vendor.',
     ],
 
@@ -351,6 +354,7 @@ return [
         'empty_error' => 'Pilih setidaknya satu produk sebelum checkout.',
         'lock_error' => 'Pesanan Anda sedang diproses. Tunggu sebentar, lalu cek riwayat pesanan sebelum mencoba lagi.',
         'shipping_label' => 'Ongkir',
+        'newsletter_discount' => 'Diskon Newsletter Pesanan Pertama (10%)',
     ],
 
     'payment' => [

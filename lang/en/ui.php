@@ -62,6 +62,9 @@ return [
         'email' => 'Email address',
         'sign_up' => 'sign up',
         'newsletter_aria' => 'Sign up for the newsletter',
+        'newsletter_discount_active' => 'Your 10% first-order discount is active for this email.',
+        'newsletter_already_subscribed' => 'This email is already subscribed.',
+        'newsletter_already_redeemed' => 'This email is already registered and has used its first-order discount.',
         'copyright' => 'Official single-vendor collection.',
     ],
 
@@ -351,6 +354,7 @@ return [
         'empty_error' => 'Select at least one product before checkout.',
         'lock_error' => 'Your order is being processed. Please wait a moment, then check your order history before trying again.',
         'shipping_label' => 'Shipping',
+        'newsletter_discount' => 'Newsletter First Order Discount (10%)',
     ],
 
     'payment' => [

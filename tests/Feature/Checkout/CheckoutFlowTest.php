@@ -8,6 +8,7 @@ use App\Enums\FulfillmentStatus;
 use App\Enums\PaymentStatus;
 use App\Models\CartItem;
 use App\Models\Coupon;
+use App\Models\NewsletterSubscriber;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -235,6 +236,154 @@ class CheckoutFlowTest extends TestCase
                     'name' => 'Diskon (SAVE10)',
                 ];
         });
+    }
+
+    public function test_newsletter_subscriber_gets_ten_percent_on_first_order_only(): void
+    {
+        $this->fakeGateways();
+        $user = User::factory()->create(['email' => 'alya@example.com']);
+        $subscriber = NewsletterSubscriber::query()->create([
+            'email' => $user->email,
+            'user_id' => $user->id,
+            'subscribed_at' => now(),
+        ]);
+        $product = Product::factory()->create(['price' => '200000.00', 'stock' => 5]);
+        $this->actingAs($user)->post('/cart-items', $this->cartPayload($product));
+
+        $this->get('/checkout')->assertOk()
+            ->assertSee('data-newsletter-discount', false)
+            ->assertSee('Newsletter First Order Discount (10%)')
+            ->assertSee('−Rp 20.000');
+        $this->post('/checkout', $this->checkoutPayload())->assertRedirect();
+
+        $firstOrder = Order::query()->sole();
+        $this->assertSame(200000, $firstOrder->subtotal);
+        $this->assertSame(20000, $firstOrder->newsletter_discount_amount);
+        $this->assertSame(195000, $firstOrder->grand_total);
+        $this->assertNotNull($subscriber->refresh()->redeemed_at);
+        $this->assertSame($firstOrder->id, $subscriber->redeemed_order_id);
+
+        $product->update(['stock' => 5]);
+        $this->actingAs($user)->post('/cart-items', $this->cartPayload($product));
+        $this->get('/checkout')->assertOk()->assertDontSee('data-newsletter-discount', false);
+        $this->post('/checkout', $this->checkoutPayload())->assertRedirect();
+
+        $secondOrder = Order::query()->whereKeyNot($firstOrder->id)->sole();
+        $this->assertSame(0, $secondOrder->newsletter_discount_amount);
+        $this->assertSame(215000, $secondOrder->grand_total);
+    }
+
+    public function test_subscribing_after_an_existing_order_does_not_activate_first_order_discount(): void
+    {
+        $user = User::factory()->create(['email' => 'alya@example.com']);
+        Order::factory()->create([
+            'user_id' => $user->id,
+            'customer_email' => $user->email,
+            'payment_status' => PaymentStatus::Paid,
+        ]);
+
+        $this->actingAs($user)->postJson(route('newsletter.subscribe'), ['email' => ' ALYA@EXAMPLE.COM '])
+            ->assertOk()->assertJsonPath('status', __('ui.flash.newsletter_already_subscribed'));
+        $this->assertDatabaseHas('newsletter_subscribers', ['email' => 'alya@example.com', 'user_id' => $user->id]);
+        $this->assertSame('alya@example.com', session('newsletter_email'));
+
+        $product = Product::factory()->create(['price' => '200000.00', 'stock' => 2]);
+        $this->post('/cart-items', $this->cartPayload($product));
+        $this->get('/checkout')->assertOk()->assertDontSee('data-newsletter-discount', false);
+    }
+
+    public function test_first_order_discount_is_calculated_against_the_full_product_subtotal_and_combines_with_a_coupon(): void
+    {
+        $this->fakeGateways();
+        $user = User::factory()->create(['email' => 'alya@example.com']);
+        NewsletterSubscriber::query()->create([
+            'email' => $user->email,
+            'user_id' => $user->id,
+            'subscribed_at' => now(),
+        ]);
+        $product = Product::factory()->create(['price' => '100000.00', 'stock' => 4]);
+        $this->actingAs($user)->post('/cart-items', $this->cartPayload($product, 2));
+        Coupon::query()->create([
+            'code' => 'SAVE10',
+            'discount_type' => 'percentage',
+            'discount_percentage' => 10,
+            'is_active' => true,
+        ]);
+        $this->postJson('/cart-coupon', ['code' => 'SAVE10'])->assertOk();
+
+        $this->get('/checkout')->assertOk()
+            ->assertSee('Newsletter First Order Discount (10%)')
+            ->assertSee('data-order-discount="40000"', false)
+            ->assertSee('−Rp 20.000')
+            ->assertSee('Discount (SAVE10)')
+            ->assertSee('data-newsletter-discount', false);
+        $this->post('/checkout', $this->checkoutPayload())->assertRedirect();
+
+        $order = Order::query()->sole();
+        $this->assertSame(200000, $order->subtotal);
+        $this->assertSame(40000, $order->discount_amount);
+        $this->assertSame(20000, $order->newsletter_discount_amount);
+        $this->assertSame(175000, $order->grand_total);
+        Http::assertSent(fn (Request $request): bool => $request['transaction_details']['gross_amount'] === $order->grand_total
+            && array_sum(array_map(fn (array $item): int => $item['price'] * $item['quantity'], $request['item_details'])) === $order->grand_total
+            && str_contains(collect($request['item_details'])->firstWhere('id', 'DISCOUNT')['name'], 'Newsletter First Order Discount'));
+    }
+
+    public function test_failed_orders_do_not_disqualify_newsletter_first_order_discount(): void
+    {
+        $this->fakeGateways();
+        $user = User::factory()->create(['email' => 'alya@example.com']);
+        Order::factory()->create([
+            'user_id' => $user->id,
+            'customer_email' => $user->email,
+            'payment_status' => PaymentStatus::Failed,
+        ]);
+        NewsletterSubscriber::query()->create([
+            'email' => $user->email,
+            'user_id' => $user->id,
+            'subscribed_at' => now(),
+        ]);
+        $product = Product::factory()->create(['price' => '100000.00', 'stock' => 2]);
+        $this->actingAs($user)->post('/cart-items', $this->cartPayload($product));
+
+        $this->get('/checkout')->assertOk()->assertSee('Newsletter First Order Discount (10%)');
+        $this->post('/checkout', $this->checkoutPayload())->assertRedirect();
+        $this->assertSame(10000, Order::query()->where('newsletter_discount_amount', '>', 0)->sole()->newsletter_discount_amount);
+    }
+
+    public function test_newsletter_subscription_normalizes_deduplicates_and_attaches_during_registration(): void
+    {
+        $this->from(route('home'))->post(route('newsletter.subscribe'), ['email' => '  ALYA@EXAMPLE.COM  '])
+            ->assertRedirect(route('home'))->assertSessionHas('newsletter_email', 'alya@example.com')
+            ->assertSessionHas('newsletter_status', __('ui.flash.newsletter_discount_active'));
+        $this->assertDatabaseHas('newsletter_subscribers', ['email' => 'alya@example.com', 'user_id' => null]);
+
+        $this->postJson(route('newsletter.subscribe'), ['email' => 'alya@example.com'])->assertOk();
+        $this->assertDatabaseCount('newsletter_subscribers', 1);
+
+        $this->post('/register', [
+            'name' => 'Alya Putri',
+            'email' => 'alya@example.com',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])->assertRedirect();
+        $user = User::query()->where('email', 'alya@example.com')->sole();
+        $this->assertSame($user->id, NewsletterSubscriber::query()->sole()->user_id);
+    }
+
+    public function test_session_newsletter_email_qualifies_a_signed_in_customer_at_checkout(): void
+    {
+        $this->fakeGateways();
+        NewsletterSubscriber::query()->create(['email' => 'alya@example.com', 'subscribed_at' => now()]);
+        $user = User::factory()->create(['email' => 'account@example.com']);
+        $product = Product::factory()->create(['price' => '100000.00', 'stock' => 1]);
+        $this->actingAs($user)->withSession(['newsletter_email' => 'alya@example.com'])
+            ->post('/cart-items', $this->cartPayload($product));
+        $this->withSession(['newsletter_email' => 'alya@example.com'])->post('/checkout', [
+            ...$this->checkoutPayload(),
+            'customer_email' => 'alya@example.com',
+        ])->assertRedirect();
+        $this->assertSame(10000, Order::query()->sole()->newsletter_discount_amount);
     }
 
     public function test_checkout_applies_a_fixed_coupon_and_snapshots_the_discount(): void

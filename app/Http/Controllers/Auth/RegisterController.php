@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Models\NewsletterSubscriber;
 use App\Services\Auth\RegisterUserService;
 use App\Services\CartService;
 use Illuminate\Auth\Events\Registered;
@@ -31,6 +32,11 @@ class RegisterController extends Controller
         $validated = $request->validated();
 
         $user = $this->registerUserService->register($validated);
+
+        NewsletterSubscriber::query()
+            ->where('email', mb_strtolower(trim($user->email)))
+            ->whereNull('user_id')
+            ->update(['user_id' => $user->id]);
 
         event(new Registered($user));
         Auth::login($user);

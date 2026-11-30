@@ -9,6 +9,14 @@
 Subtotal: Rp {{ number_format($order->subtotal, 0, ',', '.') }}<br>
 Ongkos kirim: {{ $order->shipping_cost > 0 ? 'Rp '.number_format($order->shipping_cost, 0, ',', '.') : ($order->shipping_zone ? 'Gratis' : 'Dibayar langsung kepada kurir saat paket diterima') }}<br>
 @if ($order->discount_amount > 0)
-Diskon{{ $order->coupon_code ? ' ('.$order->coupon_code.')' : '' }}: −Rp {{ number_format($order->discount_amount, 0, ',', '.') }}<br>
+@if ($order->coupon_code && $order->discount_amount > $order->newsletter_discount_amount)
+Diskon ({{ $order->coupon_code }}): −Rp {{ number_format($order->discount_amount - $order->newsletter_discount_amount, 0, ',', '.') }}<br>
+@endif
+@if ($order->newsletter_discount_amount > 0)
+{{ __('ui.checkout.newsletter_discount') }}: −Rp {{ number_format($order->newsletter_discount_amount, 0, ',', '.') }}<br>
+@endif
+@if ($order->newsletter_discount_amount === 0 && ! $order->coupon_code)
+Diskon: −Rp {{ number_format($order->discount_amount, 0, ',', '.') }}<br>
+@endif
 @endif
 **Total: Rp {{ number_format($order->grand_total, 0, ',', '.') }}**

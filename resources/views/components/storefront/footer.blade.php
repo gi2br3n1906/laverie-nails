@@ -30,10 +30,13 @@
             <div data-footer-section="newsletter">
                 <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#0C1C39]">{{ __('ui.footer.newsletter') }}</p>
                 <p class="mt-5 max-w-md text-sm leading-6 text-stone-600">{{ __('ui.footer.newsletter_copy') }}</p>
-                <form class="mt-5 max-w-md" action="{{ route('register') }}" method="GET">
+                @if (session('newsletter_status'))<p class="mt-4 text-sm font-semibold text-emerald-800" role="status">{{ session('newsletter_status') }}</p>@endif
+                @if ($errors->has('email'))<p class="mt-4 text-sm font-semibold text-rose-700" role="alert">{{ $errors->first('email') }}</p>@endif
+                <form class="mt-5 max-w-md" action="{{ route('newsletter.subscribe') }}" method="POST">
+                    @csrf
                     <label class="sr-only" for="footer-newsletter-email">{{ __('ui.footer.email') }}</label>
                     <div class="flex rounded-full border border-[#92A1B5] bg-[#F8FAFC] p-1.5 focus-within:border-[#0C1C39] focus-within:ring-4 focus-within:ring-[#92A1B5]/20">
-                        <input class="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm text-[#0C1C39] outline-none placeholder:text-[#92A1B5]" id="footer-newsletter-email" name="email" type="email" placeholder="{{ __('ui.footer.sign_up') }}" autocomplete="email">
+                        <input class="min-w-0 flex-1 bg-transparent px-4 py-2 text-sm text-[#0C1C39] outline-none placeholder:text-[#92A1B5]" id="footer-newsletter-email" name="email" type="email" value="{{ auth()->user()?->email ?? session('newsletter_email') }}" placeholder="{{ __('ui.footer.sign_up') }}" autocomplete="email" required>
                         <button class="grid size-10 shrink-0 place-items-center rounded-full bg-[#0C1C39] text-lg text-white transition hover:bg-[#192B48]" type="submit" aria-label="{{ __('ui.footer.newsletter_aria') }}">&gt;</button>
                     </div>
                 </form>

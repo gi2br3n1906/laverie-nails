@@ -50,8 +50,14 @@
                         @endif
                         @if ($order->discount_amount > 0)
                             <div class="flex justify-between gap-4 text-stone-500">
-                                <dt>{{ __('ui.checkout.discount') }} ({{ $order->coupon_code }})</dt>
-                                <dd>−Rp {{ number_format($order->discount_amount, 0, ',', '.') }}</dd>
+                                @if ($order->coupon_code && $order->discount_amount > $order->newsletter_discount_amount)
+                                    <dt>{{ __('ui.checkout.discount') }} ({{ $order->coupon_code }})</dt>
+                                    <dd>−Rp {{ number_format($order->discount_amount - $order->newsletter_discount_amount, 0, ',', '.') }}</dd>
+                                @endif
+                                @if ($order->newsletter_discount_amount > 0)
+                                    <dt>{{ __('ui.checkout.newsletter_discount') }}</dt>
+                                    <dd>−Rp {{ number_format($order->newsletter_discount_amount, 0, ',', '.') }}</dd>
+                                @endif
                             </div>
                         @endif
                         <div class="border-t border-[#92A1B5]/40 pt-4">

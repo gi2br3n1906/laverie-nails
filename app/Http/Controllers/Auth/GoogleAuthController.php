@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Exceptions\GoogleAuthException;
 use App\Http\Controllers\Controller;
+use App\Models\NewsletterSubscriber;
 use App\Services\Auth\GoogleAuthService;
 use App\Services\CartService;
 use Illuminate\Http\RedirectResponse;
@@ -54,6 +55,11 @@ class GoogleAuthController extends Controller
                 ->route('login')
                 ->withErrors(['email' => __('ui.auth.google_failed')]);
         }
+
+        NewsletterSubscriber::query()
+            ->where('email', mb_strtolower(trim($user->email)))
+            ->whereNull('user_id')
+            ->update(['user_id' => $user->id]);
 
         Auth::login($user, true);
         $request->session()->regenerate();
