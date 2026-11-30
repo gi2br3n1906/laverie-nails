@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\User;
+use App\Services\ProductImageOptimizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -71,6 +72,78 @@ class ProductCrudTest extends TestCase
         ])->assertSessionHasErrors(['category_id', 'name', 'description', 'price', 'stock', 'images.0']);
 
         $this->assertDatabaseCount('products', 0);
+    }
+
+    public function test_admin_upload_resizes_and_compresses_a_large_jpeg_to_webp(): void
+    {
+        $this->requireWebpSupport();
+        $disk = Storage::fake('public');
+        $image = UploadedFile::fake()->image('front.jpg', 3000, 2250);
+
+        $this->actingAs($this->admin())->post(route('admin.products.store'), [
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Pearl Muse',
+            'description' => 'A pearl set.',
+            'price' => '175000.00',
+            'images' => [$image],
+        ])->assertRedirect(route('admin.products.index'))->assertSessionHasNoErrors();
+
+        $path = ProductImage::query()->sole()->image_path;
+        $this->assertStringEndsWith('.webp', $path);
+        $disk->assertExists($path);
+        $this->assertSame([1600, 1200, IMAGETYPE_WEBP], array_slice(getimagesize($disk->path($path)), 0, 3));
+        $this->assertLessThan($image->getSize() / 2, $disk->size($path));
+    }
+
+    public function test_admin_update_keeps_png_transparency_when_resizing_to_webp(): void
+    {
+        $this->requireWebpSupport();
+        $disk = Storage::fake('public');
+        $product = Product::factory()->create();
+        $image = UploadedFile::fake()->image('detail.png', 1200, 2400);
+        $png = imagecreatetruecolor(1200, 2400);
+        imagealphablending($png, false);
+        imagesavealpha($png, true);
+        imagefill($png, 0, 0, imagecolorallocatealpha($png, 0, 0, 0, 127));
+        imagefilledrectangle($png, 300, 600, 900, 1800, imagecolorallocate($png, 120, 60, 90));
+        imagepng($png, $image->getPathname());
+
+        $this->actingAs($this->admin())->put(route('admin.products.update', $product), [
+            'category_id' => $product->category_id,
+            'name' => $product->name,
+            'description' => $product->description,
+            'price' => $product->price,
+            'stock' => $product->stock,
+            'images' => [$image],
+            'new_primary_image_index' => 0,
+        ])->assertRedirect(route('admin.products.index'))->assertSessionHasNoErrors();
+
+        $stored = $product->images()->sole();
+        $this->assertTrue($stored->is_primary);
+        $this->assertStringEndsWith('.webp', $stored->image_path);
+        $webp = imagecreatefromwebp($disk->path($stored->image_path));
+        $this->assertSame([800, 1600], [imagesx($webp), imagesy($webp)]);
+        $this->assertSame(127, imagecolorsforindex($webp, imagecolorat($webp, 0, 0))['alpha']);
+        $this->assertSame(0, imagecolorsforindex($webp, imagecolorat($webp, 400, 800))['alpha']);
+    }
+
+    public function test_admin_upload_keeps_the_original_when_optimization_is_unavailable(): void
+    {
+        $disk = Storage::fake('public');
+        $image = UploadedFile::fake()->image('front.jpg');
+        $this->mock(ProductImageOptimizer::class)->shouldReceive('webp')->once()->andReturnNull();
+
+        $this->actingAs($this->admin())->post(route('admin.products.store'), [
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Pearl Muse',
+            'description' => 'A pearl set.',
+            'price' => '175000.00',
+            'images' => [$image],
+        ])->assertRedirect(route('admin.products.index'))->assertSessionHasNoErrors();
+
+        $path = ProductImage::query()->sole()->image_path;
+        $this->assertSame('products/'.$image->hashName(), $path);
+        $this->assertSame(file_get_contents($image->getPathname()), $disk->get($path));
     }
 
     public function test_admin_can_create_product_with_a_duplicate_name_and_an_image_without_stock_or_status(): void
@@ -149,6 +222,7 @@ class ProductCrudTest extends TestCase
         $first = UploadedFile::fake()->image('front.jpg');
         $second = UploadedFile::fake()->image('detail.jpg');
         $disk->makeDirectory('products/'.$second->hashName());
+        $disk->makeDirectory('products/'.pathinfo($second->hashName(), PATHINFO_FILENAME).'.webp');
 
         $this->actingAs($this->admin())->post(route('admin.products.store'), [
             'category_id' => Category::factory()->create()->id,
@@ -159,6 +233,7 @@ class ProductCrudTest extends TestCase
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('images');
 
         $disk->assertMissing('products/'.$first->hashName());
+        $disk->assertMissing('products/'.pathinfo($first->hashName(), PATHINFO_FILENAME).'.webp');
         $this->assertDatabaseCount('products', 0);
         $this->assertDatabaseCount('product_images', 0);
     }
@@ -233,6 +308,13 @@ class ProductCrudTest extends TestCase
         $this->assertModelMissing($product);
         $this->assertDatabaseCount('product_images', 0);
         Storage::disk('public')->assertMissing(['products/one.jpg', 'products/two.jpg']);
+    }
+
+    private function requireWebpSupport(): void
+    {
+        if (! function_exists('imagewebp') || ! (gd_info()['WebP Support'] ?? false)) {
+            $this->markTestSkipped('GD WebP support is required.');
+        }
     }
 
     private function admin(): User

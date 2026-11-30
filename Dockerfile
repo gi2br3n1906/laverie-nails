@@ -19,6 +19,9 @@ FROM php:8.4-fpm-alpine AS php-base
 RUN apk add --no-cache \
         curl \
         icu-libs \
+        libjpeg-turbo \
+        libpng \
+        libwebp \
         libzip \
         oniguruma \
         sqlite-libs \
@@ -26,12 +29,18 @@ RUN apk add --no-cache \
         $PHPIZE_DEPS \
         curl-dev \
         icu-dev \
+        libjpeg-turbo-dev \
+        libpng-dev \
+        libwebp-dev \
         libzip-dev \
         oniguruma-dev \
         sqlite-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
         bcmath \
         curl \
+        exif \
+        gd \
         intl \
         mbstring \
         opcache \

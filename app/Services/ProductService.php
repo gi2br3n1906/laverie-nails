@@ -21,7 +21,10 @@ class ProductService
 
     private const IMAGE_DIRECTORY = 'products';
 
-    public function __construct(private readonly ConnectionInterface $database) {}
+    public function __construct(
+        private readonly ConnectionInterface $database,
+        private readonly ProductImageOptimizer $imageOptimizer,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -181,10 +184,26 @@ class ProductService
             }
 
             foreach ($images as $image) {
+                $webp = $this->imageOptimizer->webp($image);
                 $name = $image->hashName();
-                $paths[] = self::IMAGE_DIRECTORY.'/'.$name;
+                if ($webp !== null) {
+                    $name = pathinfo($name, PATHINFO_FILENAME).'.webp';
+                }
 
-                if ($disk->putFileAs(self::IMAGE_DIRECTORY, $image, $name) === false) {
+                $path = self::IMAGE_DIRECTORY.'/'.$name;
+                $paths[] = $path;
+
+                try {
+                    $stored = $webp === null
+                        ? $image->store(self::IMAGE_DIRECTORY, self::DISK)
+                        : $disk->put($path, $webp);
+                } finally {
+                    if ($webp !== null) {
+                        fclose($webp);
+                    }
+                }
+
+                if ($stored === false) {
                     throw ValidationException::withMessages(['images' => 'Gambar produk gagal disimpan. Coba unggah ulang atau hubungi pengelola server.']);
                 }
             }
