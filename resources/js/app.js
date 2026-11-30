@@ -8,3 +8,8 @@ import './payment-snap';
 import './cart-drawer';
 import './product-options';
 import './region-select';
+import Alpine from 'alpinejs';
+import fileUpload from './file-upload';
+
+Alpine.data('fileUpload', fileUpload);
+Alpine.start();
