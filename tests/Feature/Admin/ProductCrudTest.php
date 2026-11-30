@@ -88,6 +88,7 @@ class ProductCrudTest extends TestCase
             'images' => [UploadedFile::fake()->create('manual.pdf', 50, 'application/pdf')],
         ])->assertOk()
             ->assertViewIs('admin.products.create')
+            ->assertSee('Maksimal 8 gambar per upload, masing-masing 20 MB.')
             ->assertSee('The images.0 field must be an image.')
             ->assertSee('The selected available_sizes.0 is invalid.')
             ->assertSee('The selected available_lengths.0 is invalid.');

@@ -6,8 +6,11 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\UserRole;
 use App\Models\Category;
+use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CategoryCrudTest extends TestCase
@@ -48,6 +51,107 @@ class CategoryCrudTest extends TestCase
             ->assertSessionHasErrors('name');
 
         $this->assertDatabaseCount('categories', 1);
+    }
+
+    public function test_admin_can_upload_replace_and_remove_a_transparent_cover_used_on_the_homepage(): void
+    {
+        if (! function_exists('imagewebp') || ! (gd_info()['WebP Support'] ?? false)) {
+            $this->markTestSkipped('GD WebP support is required.');
+        }
+
+        $disk = Storage::fake('public');
+        $this->actingAs($this->admin());
+        $this->get(route('admin.categories.create'))->assertOk()
+            ->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee('accept="image/png,image/jpeg,image/webp"', false);
+
+        $png = UploadedFile::fake()->image('classy.png', 1000, 500);
+        $image = imagecreatetruecolor(1000, 500);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+        imagefilledrectangle($image, 250, 125, 750, 375, imagecolorallocate($image, 140, 50, 80));
+        imagepng($image, $png->getPathname());
+
+        $this->post(route('admin.categories.store'), ['name' => 'Classy', 'cover_image' => $png])
+            ->assertRedirect(route('admin.categories.index'))->assertSessionHasNoErrors();
+        $category = Category::query()->sole();
+        $original = $category->cover_image_path;
+        $this->assertStringStartsWith('categories/', $original);
+        $this->assertStringEndsWith('.webp', $original);
+        $disk->assertExists($original);
+        $this->assertCoverPixels($disk->path($original));
+
+        Product::factory()->for($category)->create(['is_active' => true]);
+        $originalSrc = 'src="'.$disk->url($original).'"';
+        $this->get(route('home'))->assertOk()->assertSee($originalSrc, false)
+            ->assertDontSee('src="'.asset('images/styles/classy.webp').'"', false);
+        $this->get(route('admin.categories.index'))->assertOk()->assertSee($originalSrc, false);
+        $this->get(route('admin.categories.edit', $category))->assertOk()
+            ->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee($originalSrc, false)->assertSee('name="remove_cover_image"', false);
+
+        $updateUrl = route('admin.categories.update', $category);
+        $this->put($updateUrl, ['name' => 'Classy'])->assertSessionHasNoErrors();
+        $this->assertSame($original, $category->refresh()->cover_image_path);
+
+        $webp = UploadedFile::fake()->image('replacement.webp', 1000, 500);
+        imagewebp($image, $webp->getPathname(), 85);
+        $this->post($updateUrl, ['_method' => 'PUT', 'name' => 'Classy', 'cover_image' => $webp])
+            ->assertRedirect(route('admin.categories.index'))->assertSessionHasNoErrors();
+        $replacement = $category->refresh()->cover_image_path;
+        $this->assertNotSame($original, $replacement);
+        $this->assertStringEndsWith('.webp', $replacement);
+        $disk->assertMissing($original)->assertExists($replacement);
+        $this->assertCoverPixels($disk->path($replacement));
+        $this->get(route('home'))->assertOk()->assertSee('src="'.$disk->url($replacement).'"', false)
+            ->assertDontSee($originalSrc, false);
+
+        $this->put($updateUrl, ['name' => 'Classy', 'remove_cover_image' => '1'])
+            ->assertRedirect(route('admin.categories.index'))->assertSessionHasNoErrors();
+        $this->assertNull($category->refresh()->cover_image_path);
+        $disk->assertMissing($replacement);
+        $this->get(route('home'))->assertOk()->assertSee('src="'.asset('images/styles/classy.webp').'"', false);
+    }
+
+    public function test_deleting_a_category_removes_its_uploaded_cover(): void
+    {
+        $disk = Storage::fake('public');
+        $path = 'categories/cover.webp';
+        $disk->put($path, 'cover');
+        $category = Category::factory()->create(['cover_image_path' => $path]);
+
+        $this->actingAs($this->admin())->delete(route('admin.categories.destroy', $category))
+            ->assertRedirect(route('admin.categories.index'));
+
+        $this->assertModelMissing($category);
+        $disk->assertMissing($path);
+    }
+
+    public function test_cover_upload_rejects_invalid_types_and_files_over_10_mb(): void
+    {
+        $disk = Storage::fake('public');
+        $this->actingAs($this->admin())->postJson(route('admin.categories.store'), [
+            'name' => 'Soft Glam',
+            'cover_image' => UploadedFile::fake()->create('document.pdf', 20, 'application/pdf'),
+        ])->assertUnprocessable()->assertJsonValidationErrors('cover_image');
+
+        $category = Category::factory()->create();
+        $this->putJson(route('admin.categories.update', $category), [
+            'name' => $category->name,
+            'cover_image' => UploadedFile::fake()->image('cover.jpg')->size(10241),
+        ])->assertUnprocessable()->assertJsonValidationErrors('cover_image');
+
+        $this->assertSame([], $disk->allFiles('categories'));
+        $this->assertNull($category->refresh()->cover_image_path);
+    }
+
+    private function assertCoverPixels(string $path): void
+    {
+        $this->assertSame([600, 300, IMAGETYPE_WEBP], array_slice(getimagesize($path), 0, 3));
+        $image = imagecreatefromwebp($path);
+        $this->assertSame(127, imagecolorsforindex($image, imagecolorat($image, 0, 0))['alpha']);
+        $this->assertSame(0, imagecolorsforindex($image, imagecolorat($image, 300, 150))['alpha']);
     }
 
     private function admin(): User

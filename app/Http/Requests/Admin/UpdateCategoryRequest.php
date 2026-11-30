@@ -24,6 +24,8 @@ class UpdateCategoryRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100', Rule::unique('categories', 'name')->ignore($category)],
             'slug' => ['required', 'string', 'max:120', Rule::unique('categories', 'slug')->ignore($category)],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'remove_cover_image' => ['sometimes', 'boolean'],
         ];
     }
 

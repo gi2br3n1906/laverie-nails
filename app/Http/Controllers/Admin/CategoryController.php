@@ -30,7 +30,7 @@ class CategoryController extends Controller
 
     public function store(StoreCategoryRequest $request): RedirectResponse
     {
-        $this->categoryService->create($request->validated());
+        $this->categoryService->create($request->safe()->only(['name', 'slug']), $request->file('cover_image'));
 
         return redirect()->route('admin.categories.index')->with('status', 'Kategori berhasil ditambahkan.');
     }
@@ -42,7 +42,12 @@ class CategoryController extends Controller
 
     public function update(UpdateCategoryRequest $request, Category $category): RedirectResponse
     {
-        $this->categoryService->update($category, $request->validated());
+        $this->categoryService->update(
+            $category,
+            $request->safe()->only(['name', 'slug']),
+            $request->file('cover_image'),
+            $request->boolean('remove_cover_image'),
+        );
 
         return redirect()->route('admin.categories.index')->with('status', 'Kategori berhasil diperbarui.');
     }

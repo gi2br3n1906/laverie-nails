@@ -17,7 +17,7 @@ class ProductImageOptimizer
     private const QUALITY = 82;
 
     /** @return resource|null The caller closes the returned stream. */
-    public function webp(UploadedFile $file)
+    public function webp(UploadedFile $file, int $maxSide = self::MAX_SIDE, int $quality = self::QUALITY)
     {
         if (! extension_loaded('gd') || ! function_exists('imagewebp') || ! (gd_info()['WebP Support'] ?? false)) {
             return null;
@@ -42,7 +42,7 @@ class ProductImageOptimizer
             return null;
         }
 
-        $image = $this->resize($image, $width, $height);
+        $image = $this->resize($image, $width, $height, $maxSide);
 
         if ($image === null) {
             return null;
@@ -73,7 +73,7 @@ class ProductImageOptimizer
         }
 
         // GD can report a successful encode even when no usable output was written.
-        if (! @imagewebp($image, $stream, self::QUALITY) || ! rewind($stream)) {
+        if (! @imagewebp($image, $stream, $quality) || ! rewind($stream)) {
             fclose($stream);
 
             return null;
@@ -90,17 +90,17 @@ class ProductImageOptimizer
         return $stream;
     }
 
-    private function resize(GdImage $image, int $width, int $height): ?GdImage
+    private function resize(GdImage $image, int $width, int $height, int $maxSide): ?GdImage
     {
         $longestSide = max($width, $height);
 
-        if ($longestSide <= self::MAX_SIDE && imageistruecolor($image)) {
+        if ($longestSide <= $maxSide && imageistruecolor($image)) {
             imagesavealpha($image, true);
 
             return $image;
         }
 
-        $scale = min(1, self::MAX_SIDE / $longestSide);
+        $scale = min(1, $maxSide / $longestSide);
         $newWidth = max(1, (int) round($width * $scale));
         $newHeight = max(1, (int) round($height * $scale));
         $resized = @imagecreatetruecolor($newWidth, $newHeight);

@@ -277,7 +277,7 @@ class HomepageTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('Editorial Classy')
-            ->assertSee('images/styles/'.$visible->slug.'.webp', false)
+            ->assertDontSee('images/styles/'.$visible->slug.'.webp', false)
             ->assertSee(route('products.index', ['category' => $visible->slug]), false)
             ->assertDontSee('Hidden Coquette')
             ->assertDontSee('Empty Y2K');
