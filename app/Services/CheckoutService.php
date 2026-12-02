@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\CartSizeType;
 use App\Models\CartItem;
 use App\Models\Coupon;
 use App\Models\NewsletterSubscriber;
@@ -123,7 +124,7 @@ class CheckoutService
                     'product_price' => $this->priceInRupiah((string) $product->price),
                     'quantity' => $cartItem->quantity,
                     'size_type' => $cartItem->size_type,
-                    'size_payload' => $cartItem->size_payload,
+                    'size_payload' => $this->normalizedSizePayload($cartItem, $product),
                 ]);
 
                 // Conditional decrement keeps SQLite (which ignores row locks) from overselling
@@ -193,10 +194,29 @@ class CheckoutService
                 ]);
             }
 
+            if ($cartItem->size_type === CartSizeType::None
+                && (! empty($product->available_sizes) || ! empty($product->available_lengths))) {
+                throw ValidationException::withMessages(['cart' => "Pilihan varian {$product->name} perlu diperbarui."]);
+            }
+
             $subtotal += $this->priceInRupiah((string) $product->price) * $cartItem->quantity;
         }
 
         return $subtotal;
+    }
+
+    /** @return array<string, mixed> */
+    private function normalizedSizePayload(CartItem $cartItem, Product $product): array
+    {
+        $payload = $cartItem->size_payload;
+
+        if ($cartItem->size_type === CartSizeType::Standard
+            && ($product->available_lengths === null || ! empty($product->available_lengths))
+            && empty($payload['length'])) {
+            $payload['length'] = 'Medium';
+        }
+
+        return $payload;
     }
 
     private function priceInRupiah(string $price): int

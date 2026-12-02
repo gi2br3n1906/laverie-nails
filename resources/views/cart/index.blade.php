@@ -49,7 +49,9 @@
                                     <p class="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-stone-400">{{ $item->product->category->name }}</p>
                                     <a class="mt-1 block font-display text-2xl leading-tight text-[#0C1C39] transition hover:text-[#60738C]" href="{{ route('storefront.products.show', $item->product) }}">{{ $item->product->name }}</a>
 
-                                    @if ($item->size_type === \App\Enums\CartSizeType::Standard)
+                                    @if ($item->size_type === \App\Enums\CartSizeType::None)
+                                        <p class="mt-3 text-sm font-semibold text-stone-600">Produk tanpa varian ukuran</p>
+                                    @elseif ($item->size_type === \App\Enums\CartSizeType::Standard)
                                         <p class="mt-3 text-sm font-semibold text-stone-600">{{ __('ui.cart.size_label') }}: {{ $item->size_payload['size'] }}</p>
                                     @else
                                         <div class="mt-3 text-sm text-stone-600">

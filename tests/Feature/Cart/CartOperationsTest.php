@@ -335,4 +335,17 @@ class CartOperationsTest extends TestCase
             ],
         ];
     }
+
+    public function test_toolkit_without_sizes_or_lengths_can_be_added_to_cart(): void
+    {
+        $product = Product::factory()->create(['name' => 'Toolkit', 'available_sizes' => [], 'available_lengths' => [], 'stock' => 3]);
+
+        $this->post('/cart-items', ['product_id' => $product->id, 'size_type' => 'none'])
+            ->assertRedirect('/');
+
+        $item = CartItem::query()->sole();
+        $this->assertSame('none', $item->size_type->value);
+        $this->assertSame([], $item->size_payload);
+        $this->assertNull($item->length);
+    }
 }

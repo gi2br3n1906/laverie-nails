@@ -9,6 +9,14 @@
 </div>
 
 <div class="mt-6">
+    <label class="flex items-start gap-3 text-sm font-semibold">
+        <input class="mt-1 size-4" name="show_in_style_showcase" type="checkbox" value="1" @checked(old('show_in_style_showcase', $category?->show_in_style_showcase ?? true))>
+        <span>Tampilkan di section Shop by Style (Beranda)</span>
+    </label>
+    <p class="mt-2 text-xs leading-5 text-stone-500">Jika tidak dicentang, kategori tetap tampil di katalog utama (/shop), tetapi tidak muncul di beranda. Gunakan untuk kategori non-style seperti Toolkit.</p>
+</div>
+
+<div class="mt-6">
     <label class="text-sm font-semibold" for="cover_image">Gambar cover kategori</label>
     <x-file-upload name="cover_image" accept="image/png,image/jpeg,image/webp"
         :existing-url="$category?->coverUrl()" hint="JPG, PNG, atau WebP, maksimal 10 MB." />

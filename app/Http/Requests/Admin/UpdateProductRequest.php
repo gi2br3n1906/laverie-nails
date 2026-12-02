@@ -62,6 +62,13 @@ class UpdateProductRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->boolean('available_sizes_present')) {
+            $this->merge(['available_sizes' => $this->input('available_sizes', [])]);
+        }
+        if ($this->boolean('available_lengths_present')) {
+            $this->merge(['available_lengths' => $this->input('available_lengths', [])]);
+        }
+
         /** @var Product $product */
         $product = $this->route('product');
         $name = $this->input('name');

@@ -64,7 +64,9 @@
                                     <p class="font-semibold text-[#0C1C39]">Rp {{ number_format($item->product_price * $item->quantity, 0, ',', '.') }}</p>
                                 </div>
 
-                                @if ($item->size_type === \App\Enums\CartSizeType::Standard)
+                                @if ($item->size_type === \App\Enums\CartSizeType::None)
+                                    <div class="mt-4 text-sm text-stone-500">Produk tanpa varian ukuran</div>
+                                @elseif ($item->size_type === \App\Enums\CartSizeType::Standard)
                                     <div class="mt-4 rounded-xl border border-[#92A1B5]/40 bg-white px-4 py-3 text-sm font-semibold text-[#0C1C39]">Standard · {{ $item->size_payload['size'] }}</div>
                                 @else
                                     <div class="mt-4 grid gap-4 lg:grid-cols-2">

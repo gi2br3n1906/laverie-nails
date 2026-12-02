@@ -4,6 +4,8 @@
     $consultationUrl = filled($whatsappNumber) && $whatsappNumber !== '6280000000000'
         ? 'https://wa.me/'.$whatsappNumber.'?text='.rawurlencode(__('ui.product.consult_message', ['product' => $product->name]))
         : null;
+    $galleryImages = $product->images->filter(fn ($image) => filled($image->image_path))->values();
+    $hasVariants = ! empty($product->available_sizes) || ! empty($product->available_lengths);
 @endphp
 
 <x-layouts.storefront :title="$product->name">
@@ -13,14 +15,23 @@
         </a>
 
         <div class="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-16">
-            <div class="overflow-hidden rounded-[2rem] bg-[#EAF0F6]">
-                <div class="aspect-[4/5]">
-                    @if ($product->primaryImage)
-                        <img class="size-full object-cover" src="{{ Storage::disk('public')->url($product->primaryImage->image_path) }}" alt="{{ $product->name }}">
-                    @else
-                        <div class="grid size-full place-items-center bg-gradient-to-br from-[#EAF0F6] via-white to-[#DDE6F0] text-xs font-semibold uppercase tracking-[0.14em] text-stone-400">{{ __('ui.common.no_image') }}</div>
-                    @endif
+            <div class="min-w-0" @if ($galleryImages->count() > 1) x-data="productGallery({{ $galleryImages->count() }})" data-product-gallery @endif>
+                <div class="relative overflow-hidden rounded-2xl bg-[#EAF0F6]"><div @if ($galleryImages->count() > 1) x-ref="track" @endif class="flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:overflow-hidden" @if ($galleryImages->count() > 1) @scroll.debounce.75ms="sync()" @endif>
+                    @forelse ($galleryImages as $image)
+                        <img class="h-full w-full shrink-0 snap-center object-cover" src="{{ Storage::disk('public')->url($image->image_path) }}" alt="{{ $product->name }}{{ $loop->count > 1 ? ' - foto '.$loop->iteration : '' }}" @if ($loop->first) fetchpriority="high" @else loading="lazy" @endif>
+                    @empty
+                        <div class="grid h-full w-full shrink-0 place-items-center bg-gradient-to-br from-[#EAF0F6] via-white to-[#DDE6F0] text-xs font-semibold uppercase tracking-[0.14em] text-stone-400">{{ __('ui.common.no_image') }}</div>
+                    @endforelse
                 </div>
+                @if ($galleryImages->count() > 1)
+                    <button class="absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-white/70 bg-white/85 text-[#0C1C39] shadow-sm" type="button" aria-label="Foto sebelumnya" @click="go(active - 1)">‹</button>
+                    <button class="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-white/70 bg-white/85 text-[#0C1C39] shadow-sm" type="button" aria-label="Foto berikutnya" @click="go(active + 1)">›</button>
+                @endif
+                </div>
+                @if ($galleryImages->count() > 1)
+                    <div class="mt-3 flex justify-center gap-2" aria-label="Indikator foto">@foreach ($galleryImages as $image)<button class="size-2 rounded-full" :class="active === {{ $loop->index }} ? 'bg-[#0C1C39]' : 'bg-stone-300'" type="button" aria-label="Lihat foto {{ $loop->iteration }}" @click="go({{ $loop->index }})"></button>@endforeach</div>
+                    <div class="mt-4 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Thumbnail foto">@foreach ($galleryImages as $image)<button class="size-16 shrink-0 overflow-hidden rounded-lg border-2" :class="active === {{ $loop->index }} ? 'border-[#0C1C39]' : 'border-transparent'" type="button" aria-label="Pilih foto {{ $loop->iteration }}" @click="go({{ $loop->index }})"><img class="size-full object-cover" src="{{ Storage::disk('public')->url($image->image_path) }}" alt="" loading="lazy"></button>@endforeach</div>
+                @endif
             </div>
 
             <div class="lg:py-4">
@@ -53,6 +64,7 @@
                     <input name="product_id" type="hidden" value="{{ $product->id }}">
                     <input name="quantity" type="hidden" value="1">
 
+                    @if ($hasVariants)
                     <fieldset>
                         <legend class="text-sm font-semibold uppercase tracking-[0.12em] text-[#0C1C39]">{{ __('ui.product.size_type') }}</legend>
                         <div class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -66,7 +78,9 @@
                             </label>
                         </div>
                     </fieldset>
+                    @endif
 
+                    @if (! empty($product->available_sizes))
                     <fieldset data-size-panel="standard" @if (old('size_type') === 'custom') hidden @endif>
                         <legend class="text-sm font-semibold text-[#0C1C39]">{{ __('ui.product.standard_size') }}</legend>
                                                 <p class="mt-1 text-xs leading-5 text-stone-500">{{ __('ui.product.standard_help') }}</p>
@@ -79,12 +93,14 @@
                             @endforeach
                         </div>
                     </fieldset>
+                    @endif
 
+                    @if (! empty($product->available_lengths))
                     <fieldset>
                         <legend class="text-sm font-semibold text-[#0C1C39]">{{ __('ui.product.nail_length') }}</legend>
                                                 <p class="mt-1 text-xs leading-5 text-stone-500">{{ __('ui.product.length_help') }}</p>
                         <div class="mt-4 grid grid-cols-3 gap-3">
-                            @foreach ($product->available_lengths ?? ['Short', 'Medium', 'Long'] as $length)
+                            @foreach ($product->available_lengths as $length)
                                 <label class="grid cursor-pointer place-items-center rounded-xl border border-[#92A1B5]/60 bg-white px-3 py-3 text-sm font-semibold transition has-checked:border-[#0C1C39] has-checked:bg-[#0C1C39] has-checked:text-white">
                                     <input class="sr-only" name="length" type="radio" value="{{ $length }}" @checked(old('length', 'Medium') === $length)>
                                     {{ __('ui.length.'.strtolower($length)) }}
@@ -93,7 +109,9 @@
                         </div>
                         <x-input-error :messages="$errors->get('length')" />
                     </fieldset>
+                    @endif
 
+                    @if (! empty($product->available_sizes))
                     <fieldset data-size-panel="custom" @if (old('size_type') !== 'custom') hidden @endif>
                         <legend class="text-sm font-semibold text-[#0C1C39]">{{ __('ui.product.custom_measurements') }}</legend>
                                                 <p class="mt-1 text-xs leading-5 text-stone-500">{{ __('ui.product.custom_help') }}</p>
@@ -119,7 +137,10 @@
                             @endforeach
                         </div>
                     </fieldset>
-
+                    @endif
+                    @if (! $hasVariants)
+                        <input type="hidden" name="size_type" value="none">
+                    @endif
                     <button class="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[#0C1C39] px-8 text-xs font-semibold uppercase tracking-[0.15em] text-white transition hover:bg-[#192B48] disabled:cursor-not-allowed disabled:bg-stone-300" type="submit" @disabled($product->stock < 1)>
                         {{ $product->stock > 0 ? __('ui.product.add_to_cart') : __('ui.product.out_of_stock_button') }}
                     </button>

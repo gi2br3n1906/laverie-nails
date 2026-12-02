@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\CartSizeType;
 use App\Models\CartItem;
 use App\Models\Coupon;
 use App\Models\Product;
@@ -69,6 +70,11 @@ class CartService
                 throw ValidationException::withMessages([
                     'product_id' => 'Produk tidak tersedia untuk dibeli.',
                 ]);
+            }
+
+            if ($size->type === CartSizeType::None
+                && (! empty($product->available_sizes) || ! empty($product->available_lengths))) {
+                throw ValidationException::withMessages(['size_type' => 'Produk ini memerlukan pilihan ukuran.']);
             }
 
             $existingItem = $owner->scope(CartItem::query())
@@ -178,7 +184,9 @@ class CartService
                     'image_url' => $product->primaryImage
                         ? Storage::disk('public')->url($product->primaryImage->image_path)
                         : null,
-                    'size_label' => $standardSize ? 'SIZE: '.strtoupper((string) $standardSize) : 'SIZE: CUSTOM',
+                    'size_label' => $item->size_type === CartSizeType::None
+                        ? null
+                        : ($standardSize ? 'SIZE: '.strtoupper((string) $standardSize) : 'SIZE: CUSTOM'),
                     'length' => $length,
                     'length_label' => $length ? 'LENGTH: '.strtoupper((string) $length) : null,
                     'unit_price' => intdiv($item->subtotalInCents(), $item->quantity),

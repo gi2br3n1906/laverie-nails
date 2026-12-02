@@ -25,8 +25,14 @@ final readonly class CartSize
     public static function fromValidated(array $validated): self
     {
         $type = CartSizeType::from((string) $validated['size_type']);
+        if ($type === CartSizeType::None) {
+            $payload = [];
+            $encodedPayload = json_encode($payload, JSON_THROW_ON_ERROR);
+
+            return new self($type, $payload, hash('sha256', $encodedPayload));
+        }
         $payload = $type === CartSizeType::Standard
-            ? ['size' => (string) $validated['standard_size'], 'length' => (string) ($validated['length'] ?? 'Medium')]
+            ? ['size' => $validated['standard_size'] ?? null, 'length' => $validated['length'] ?? null]
             : self::canonicalCustomPayload($validated['custom_measurements']);
         $encodedPayload = json_encode($payload, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
 

@@ -21,6 +21,7 @@ class HomeController extends Controller
             'reviews' => $this->marketplaceService->featuredReviews(),
             'heroBanners' => HeroBanner::query()->forPlacement('home_hero')->get(),
             'styleCategories' => Category::query()
+                ->styleShowcase()
                 ->whereHas('products', fn ($query) => $query->where('is_active', true))
                 ->orderBy('name')
                 ->take(5)

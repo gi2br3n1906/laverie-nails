@@ -51,6 +51,13 @@ class StoreProductRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->boolean('available_sizes_present')) {
+            $this->merge(['available_sizes' => $this->input('available_sizes', [])]);
+        }
+        if ($this->boolean('available_lengths_present')) {
+            $this->merge(['available_lengths' => $this->input('available_lengths', [])]);
+        }
+
         $this->merge([
             'stock' => $this->input('stock') ?? 0,
             'is_active' => $this->boolean('is_active'),

@@ -22,7 +22,7 @@
                             <div class="flex items-start justify-between gap-4 border-b border-[#92A1B5]/30 pb-4">
                                 <div>
                                     <p class="font-semibold text-[#0C1C39]">{{ $item->product_name }}</p>
-                                    <p class="mt-1 text-xs text-stone-500">{{ $item->quantity }} {{ __('ui.payment.sets') }} · {{ $item->size_type->value === 'standard' ? __('ui.checkout.size').' '.$item->size_payload['size'] : __('ui.checkout.custom_size') }}</p>
+                                    <p class="mt-1 text-xs text-stone-500">{{ $item->quantity }} {{ __('ui.payment.sets') }}@if ($item->size_type->value === 'standard') · {{ __('ui.checkout.size').' '.$item->size_payload['size'] }}@elseif ($item->size_type->value === 'custom') · {{ __('ui.checkout.custom_size') }}@endif</p>
                                 </div>
                                 <p class="shrink-0 text-sm font-semibold text-[#0C1C39]">Rp {{ number_format($item->product_price * $item->quantity, 0, ',', '.') }}</p>
                             </div>

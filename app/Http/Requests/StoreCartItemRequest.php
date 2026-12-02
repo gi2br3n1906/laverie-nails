@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use App\Enums\CartSizeType;
 use App\Enums\CatalogSize;
+use App\Models\Product;
 use App\ValueObjects\CartSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,11 @@ class StoreCartItemRequest extends FormRequest
     /** @return array<string, list<mixed>> */
     public function rules(): array
     {
+        $product = Product::query()->find($this->input('product_id'));
+        $noVariants = $product !== null
+            && empty($product->available_sizes)
+            && empty($product->available_lengths);
+        $hasSizes = $product !== null && ! empty($product->available_sizes);
         $fingerKeys = implode(',', CartSize::FINGERS);
         $rules = [
             'product_id' => [
@@ -29,12 +35,19 @@ class StoreCartItemRequest extends FormRequest
             ],
             'quantity' => ['required', 'integer', 'min:1'],
             'length' => ['nullable', 'string', Rule::in(['Short', 'Medium', 'Long'])],
-            'size_type' => ['required', Rule::enum(CartSizeType::class)],
-            'standard_size' => ['nullable', 'required_if:size_type,standard', Rule::enum(CatalogSize::class)],
+            'size_type' => ['required', $noVariants ? Rule::in([CartSizeType::None->value]) : Rule::enum(CartSizeType::class)],
+            'standard_size' => ['nullable', $hasSizes ? 'required_if:size_type,standard' : 'prohibited', Rule::enum(CatalogSize::class)],
             'custom_measurements' => ['nullable', 'required_if:size_type,custom', 'array:right_hand,left_hand'],
             'custom_measurements.right_hand' => ['nullable', 'required_if:size_type,custom', 'array:'.$fingerKeys],
             'custom_measurements.left_hand' => ['nullable', 'required_if:size_type,custom', 'array:'.$fingerKeys],
         ];
+
+        if ($noVariants) {
+            $rules['standard_size'] = ['nullable'];
+            $rules['custom_measurements'] = ['nullable'];
+
+            return $rules;
+        }
 
         foreach (CartSize::HANDS as $hand) {
             foreach (CartSize::FINGERS as $finger) {
@@ -81,6 +94,11 @@ class StoreCartItemRequest extends FormRequest
     {
         if (! $this->has('quantity')) {
             $this->merge(['quantity' => 1]);
+        }
+
+        $product = Product::query()->find($this->input('product_id'));
+        if ($product !== null && ! empty($product->available_lengths) && ! $this->has('length')) {
+            $this->merge(['length' => 'Medium']);
         }
     }
 }

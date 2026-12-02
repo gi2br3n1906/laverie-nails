@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\CategoryFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,7 +17,19 @@ class Category extends Model
     use HasFactory;
 
     /** @var list<string> */
-    protected $fillable = ['name', 'slug', 'cover_image_path'];
+    protected $fillable = ['name', 'slug', 'cover_image_path', 'show_in_style_showcase'];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['show_in_style_showcase' => 'boolean'];
+    }
+
+    /** @param Builder<Category> $query */
+    public function scopeStyleShowcase(Builder $query): void
+    {
+        $query->where('show_in_style_showcase', true);
+    }
 
     public function coverUrl(): ?string
     {

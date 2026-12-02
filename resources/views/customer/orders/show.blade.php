@@ -20,7 +20,9 @@
                         <div><h3 class="font-semibold text-[#0C1C39]">{{ $item->product_name }}</h3><p class="mt-1 text-sm text-stone-500">{{ $item->quantity }} × Rp {{ number_format($item->product_price, 0, ',', '.') }}</p></div>
                         <p class="font-bold">Rp {{ number_format($item->product_price * $item->quantity, 0, ',', '.') }}</p>
                     </div>
-                    @if ($item->size_type->value === 'standard')
+                    @if ($item->size_type->value === 'none')
+                        <p class="mt-4 text-sm">Produk tanpa varian ukuran</p>
+                    @elseif ($item->size_type->value === 'standard')
                         <p class="mt-4 text-sm"><span class="font-semibold">{{ __('ui.dashboard.size') }}:</span> {{ __('ui.product.standard_size') }} · {{ data_get($item->size_payload, 'size') }}</p>
                     @else
                         <div class="mt-4 grid gap-3 text-xs sm:grid-cols-2">

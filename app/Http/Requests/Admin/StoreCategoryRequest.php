@@ -23,11 +23,18 @@ class StoreCategoryRequest extends FormRequest
             'name' => ['required', 'string', 'max:100', Rule::unique('categories', 'name')],
             'slug' => ['required', 'string', 'max:120', Rule::unique('categories', 'slug')],
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'show_in_style_showcase' => ['sometimes', 'boolean'],
         ];
     }
 
     protected function prepareForValidation(): void
     {
-        $this->merge(['slug' => Str::slug((string) $this->input('name'))]);
+        $data = [
+            'slug' => Str::slug((string) $this->input('name')),
+        ];
+        if ($this->has('show_in_style_showcase')) {
+            $data['show_in_style_showcase'] = $this->boolean('show_in_style_showcase');
+        }
+        $this->merge($data);
     }
 }

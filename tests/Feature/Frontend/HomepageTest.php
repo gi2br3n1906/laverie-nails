@@ -355,4 +355,15 @@ class HomepageTest extends TestCase
         $this->assertSame(0, $seededProduct->reviews_count);
         $this->assertNull($seededProduct->reviews_avg_rating);
     }
+
+    public function test_non_style_toolkit_category_stays_in_shop_but_not_homepage_showcase(): void
+    {
+        $toolkit = Category::factory()->create(['name' => 'Toolkit', 'slug' => 'toolkit', 'show_in_style_showcase' => false]);
+        Product::factory()->for($toolkit)->create(['name' => 'Nail Toolkit']);
+
+        $this->get(route('home'))->assertOk()
+            ->assertDontSee('>Toolkit</a>', false);
+        $this->get(route('products.index', ['category' => 'toolkit']))->assertOk()
+            ->assertSee('Nail Toolkit');
+    }
 }

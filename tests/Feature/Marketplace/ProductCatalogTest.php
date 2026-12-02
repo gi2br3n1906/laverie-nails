@@ -218,6 +218,26 @@ class ProductCatalogTest extends TestCase
             ->assertSee('https://wa.me/6281234567890', false);
     }
 
+    public function test_product_gallery_renders_clean_single_and_multi_image_markup(): void
+    {
+        $single = Product::factory()->create(['name' => 'SINGLE-GALLERY']);
+        $single->images()->create(['image_path' => 'products/single.jpg', 'is_primary' => true, 'sequence' => 0]);
+        $multiple = Product::factory()->create(['name' => 'MULTI-GALLERY']);
+        $multiple->images()->createMany([
+            ['image_path' => 'products/one.jpg', 'is_primary' => true, 'sequence' => 0],
+            ['image_path' => 'products/two.jpg', 'is_primary' => false, 'sequence' => 1],
+        ]);
+
+        $this->get(route('storefront.products.show', $single))->assertOk()
+            ->assertDontSee('data-product-gallery', false)
+            ->assertDontSee('aria-label="Foto sebelumnya"', false);
+        $this->get(route('storefront.products.show', $multiple))->assertOk()
+            ->assertSee('data-product-gallery', false)
+            ->assertSee('aria-label="Foto sebelumnya"', false)
+            ->assertSee('aria-label="Thumbnail foto"', false)
+            ->assertSee('snap-x snap-mandatory', false);
+    }
+
     /** @return array{jempol: float, telunjuk: float, tengah: float, manis: float, kelingking: float} */
     private function hand(float $jempol, float $telunjuk, float $tengah, float $manis, float $kelingking): array
     {

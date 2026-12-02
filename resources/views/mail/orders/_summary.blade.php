@@ -2,7 +2,7 @@
 | Produk | Ukuran | Qty | Subtotal |
 |:-------|:-------|:---:|---------:|
 @foreach ($order->items as $item)
-| {{ $item->product_name }} | {{ $item->size_type === \App\Enums\CartSizeType::Standard ? 'Size '.($item->size_payload['size'] ?? '-') : 'Custom' }} | {{ $item->quantity }} | Rp {{ number_format($item->product_price * $item->quantity, 0, ',', '.') }} |
+| {{ $item->product_name }} | {{ $item->size_type === \App\Enums\CartSizeType::None ? '-' : ($item->size_type === \App\Enums\CartSizeType::Standard ? 'Size '.($item->size_payload['size'] ?? '-') : 'Custom') }} | {{ $item->quantity }} | Rp {{ number_format($item->product_price * $item->quantity, 0, ',', '.') }} |
 @endforeach
 @endcomponent
 

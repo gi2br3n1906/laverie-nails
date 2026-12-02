@@ -19,6 +19,8 @@ class StorefrontProductController extends Controller
         $product->load(['category', 'primaryImage', 'images', 'reviews.user'])
             ->loadAvg(['reviews as reviews_avg_rating' => fn ($query) => $query->where('is_demo', false)], 'rating');
 
+        $product->setRelation('images', $product->images->filter(fn ($image) => filled($image->image_path))->values());
+
         return view('storefront.products.show', [
             'product' => $product,
             'standardSizes' => CatalogSize::cases(),
