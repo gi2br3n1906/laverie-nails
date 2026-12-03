@@ -59,17 +59,16 @@ class CategoryCrudTest extends TestCase
         $newUrl = route('products.index', ['category' => 'ethereal-2']);
         $html = $this->get(route('products.index'))->assertOk()->assertDontSee($oldUrl, false)->getContent();
 
-        foreach (['navigation', 'footer'] as $location) {
-            $this->assertSame(1, preg_match('/data-shop-category-links="'.$location.'">(.*?)<\/div>/s', $html, $menu));
-            preg_match_all('/href="([^"]+)">([^<]+)<\/a>/', $menu[1], $links);
-            $this->assertSame([
-                route('home').'#pretty-picks',
-                $newUrl,
-                route('products.index', ['category' => 'ethereal']),
-                route('products.index', ['category' => $toolkit->slug]),
-            ], array_slice($links[1], 0, 4));
-            $this->assertSame(['Pretty Picks', 'Ethereal', 'Existing style', 'Toolkit'], array_slice($links[2], 0, 4));
-        }
+        $this->assertStringNotContainsString('data-shop-category-links="navigation"', $html);
+        $this->assertSame(1, preg_match('/data-shop-category-links="footer">(.*?)<\/div>/s', $html, $menu));
+        preg_match_all('/href="([^"]+)">([^<]+)<\/a>/', $menu[1], $links);
+        $this->assertSame([
+            route('home').'#pretty-picks',
+            $newUrl,
+            route('products.index', ['category' => 'ethereal']),
+            route('products.index', ['category' => $toolkit->slug]),
+        ], array_slice($links[1], 0, 4));
+        $this->assertSame(['Pretty Picks', 'Ethereal', 'Existing style', 'Toolkit'], array_slice($links[2], 0, 4));
 
         $this->get($newUrl)->assertOk()->assertSee($product->name);
         $this->get($oldUrl)->assertUnprocessable();

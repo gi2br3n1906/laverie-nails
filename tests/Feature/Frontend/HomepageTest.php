@@ -265,7 +265,7 @@ class HomepageTest extends TestCase
         $this->assertSame(1, substr_count($response->getContent(), 'data-hero-indicator='));
     }
 
-    public function test_shop_by_style_contains_only_categories_with_active_products(): void
+    public function test_shop_by_style_contains_all_style_categories_including_empty_and_inactive_categories(): void
     {
         $visible = Category::factory()->create(['name' => 'Editorial Classy']);
         Product::factory()->for($visible)->create();
@@ -278,14 +278,17 @@ class HomepageTest extends TestCase
         $this->assertStringContainsString('Editorial Classy', $section[0]);
         $this->assertStringNotContainsString('images/styles/'.$visible->slug.'.webp', $section[0]);
         $this->assertStringContainsString(route('products.index', ['category' => $visible->slug]), $section[0]);
-        $this->assertStringNotContainsString('Hidden Coquette', $section[0]);
-        $this->assertStringNotContainsString('Empty Y2K', $section[0]);
+        $this->assertStringContainsString('Hidden Coquette', $section[0]);
+        $this->assertStringContainsString('Empty Y2K', $section[0]);
     }
 
-    public function test_shop_by_style_does_not_render_invented_categories_when_database_is_empty(): void
+    public function test_shop_by_style_does_not_render_categories_marked_as_non_style(): void
     {
-        $this->get(route('home'))->assertOk()->assertDontSee('data-homepage-shape-card', false)
-            ->assertDontSee('?category=', false);
+        $toolkit = Category::factory()->create(['name' => 'Tools', 'slug' => 'tools', 'show_in_style_showcase' => false]);
+
+        $html = $this->get(route('home'))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<section[^>]*aria-labelledby="shape-heading".*?<\/section>/s', $html, $section));
+        $this->assertStringNotContainsString($toolkit->name, $section[0]);
     }
 
     public function test_shop_by_style_uses_first_available_product_photo_or_a_placeholder(): void

@@ -80,6 +80,7 @@ class GlobalPremiumUiTest extends TestCase
         $this->assertNotEmpty($menu);
         $this->assertMatchesRegularExpression('/Pretty Picks.*All products.*Measurement guide.*Sizing.*About Us/s', $menu[1]);
         $this->assertSame(5, preg_match_all('/<a\b/', $menu[1]));
+        $this->assertStringNotContainsString('data-shop-category-links="navigation"', $menu[1]);
         $this->assertStringNotContainsString('FAQ', $menu[1]);
         $this->assertStringNotContainsString('Shipping Policy', $menu[1]);
     }
