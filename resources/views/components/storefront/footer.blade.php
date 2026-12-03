@@ -3,11 +3,10 @@
         <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-12" data-footer-top-row>
             <div data-footer-section="shop">
                 <p class="text-xs font-semibold uppercase tracking-[0.18em] text-[#0C1C39]">{{ __('ui.footer.shop') }}</p>
-                <div class="mt-5 grid gap-3 text-sm text-stone-600">
+                <div class="mt-5 grid gap-3 text-sm text-stone-600" data-shop-category-links="footer">
                     <a class="transition hover:text-[#0C1C39]" href="{{ route('home') }}#pretty-picks">{{ __('ui.footer.pretty_picks') }}</a>
-                    @foreach ([['classy', 'classy'], ['coquette', 'coquette'], ['floral', 'floral'], ['grunge', 'grunge'], ['y2k', 'y2k']] as [$key, $slug])
-                        @php($categorySlug = in_array($slug, $footerCategorySlugs, true) ? $slug : 'demo-'.$slug)
-                        <a class="transition hover:text-[#0C1C39]" href="{{ route('products.index', ['category' => $categorySlug]) }}">{{ __('ui.footer.'.$key) }}</a>
+                    @foreach ($shopCategories as $category)
+                        <a class="transition hover:text-[#0C1C39]" href="{{ route('products.index', ['category' => $category->slug]) }}">{{ $category->name }}</a>
                     @endforeach
                 </div>
             </div>

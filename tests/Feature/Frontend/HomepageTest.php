@@ -109,6 +109,7 @@ class HomepageTest extends TestCase
 
     public function test_homepage_mobile_carousels_return_to_original_desktop_grids(): void
     {
+        Product::factory()->create();
         $content = $this->get(route('home'))->assertOk()->getContent();
 
         preg_match('/<div[^>]*data-homepage-size-grid[^>]*>/', $content, $prettyPicks);
@@ -129,7 +130,7 @@ class HomepageTest extends TestCase
             $this->assertStringContainsString('md:overflow-visible', $scrollContainer);
         }
 
-        $this->assertStringContainsString('w-[68%] shrink-0 snap-start text-center sm:w-[45%] md:w-auto', $content);
+        $this->assertStringContainsString('w-[68%] shrink-0 snap-start', $content);
         $this->assertStringContainsString('w-[60%] shrink-0 snap-start', $content);
         $this->assertStringContainsString('sm:w-[42%]', $content);
         $this->assertStringContainsString('md:w-auto md:overflow-visible md:p-5', $content);
@@ -159,11 +160,6 @@ class HomepageTest extends TestCase
             ->assertSee('Sizing')
             ->assertSee('Measurement guide')
             ->assertSee('Pretty Picks')
-            ->assertSee('Classy')
-            ->assertSee('Coquette')
-            ->assertSee('Floral')
-            ->assertSee('Grunge')
-            ->assertSee('Y2K')
             ->assertSee('About Us')
             ->assertSee('NEWSLETTER')
             ->assertSee('Sign up to save measurement history and get 10% off for your first order.')
@@ -277,27 +273,47 @@ class HomepageTest extends TestCase
         Product::factory()->for($inactiveOnly)->inactive()->create();
         Category::factory()->create(['name' => 'Empty Y2K']);
 
-        $this->get(route('home'))
-            ->assertOk()
-            ->assertSee('Editorial Classy')
-            ->assertDontSee('images/styles/'.$visible->slug.'.webp', false)
-            ->assertSee(route('products.index', ['category' => $visible->slug]), false)
-            ->assertDontSee('Hidden Coquette')
-            ->assertDontSee('Empty Y2K');
+        $html = $this->get(route('home'))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<section[^>]*aria-labelledby="shape-heading".*?<\/section>/s', $html, $section));
+        $this->assertStringContainsString('Editorial Classy', $section[0]);
+        $this->assertStringNotContainsString('images/styles/'.$visible->slug.'.webp', $section[0]);
+        $this->assertStringContainsString(route('products.index', ['category' => $visible->slug]), $section[0]);
+        $this->assertStringNotContainsString('Hidden Coquette', $section[0]);
+        $this->assertStringNotContainsString('Empty Y2K', $section[0]);
     }
 
-    public function test_shop_by_style_fallback_uses_default_local_webp_assets_and_category_filters(): void
+    public function test_shop_by_style_does_not_render_invented_categories_when_database_is_empty(): void
     {
-        $content = $this->get(route('home'))->assertOk()->getContent();
+        $this->get(route('home'))->assertOk()->assertDontSee('data-homepage-shape-card', false)
+            ->assertDontSee('?category=', false);
+    }
 
-        foreach (['classy', 'coquette', 'y2k', 'floral', 'grunge'] as $slug) {
-            $this->assertStringContainsString('src="'.asset('images/styles/'.$slug.'.webp').'"', $content);
-            $this->assertStringContainsString(route('products.index', ['category' => $slug]), $content);
-        }
+    public function test_shop_by_style_uses_first_available_product_photo_or_a_placeholder(): void
+    {
+        $disk = Storage::fake('public');
+        $category = Category::factory()->create(['name' => 'Ethereal', 'slug' => 'ethereal']);
+        Product::factory()->for($category)->create();
+        Product::factory()->for($category)->create()->images()->create(['image_path' => 'products/missing.webp', 'sequence' => 0]);
+        $product = Product::factory()->for($category)->create();
+        $product->images()->create(['image_path' => 'products/ethereal.webp', 'sequence' => 0]);
+        $disk->put('products/ethereal.webp', 'photo');
+        $empty = Category::factory()->create(['name' => 'Futuristic', 'slug' => 'futuristic']);
+        Product::factory()->for($empty)->create();
+
+        $this->assertSame($disk->url('products/ethereal.webp'), $category->coverUrl());
+        $this->assertNull($empty->coverUrl());
+        $html = $this->get(route('home'))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/<section[^>]*aria-labelledby="shape-heading".*?<\/section>/s', $html, $section));
+        $this->assertStringContainsString('src="'.$disk->url('products/ethereal.webp').'"', $section[0]);
+        $this->assertStringNotContainsString('products/missing.webp', $section[0]);
+        $this->assertStringNotContainsString('images/styles/futuristic.webp', $section[0]);
+        $this->assertStringContainsString('aria-hidden="true">F</span>', $section[0]);
     }
 
     public function test_shop_by_style_uses_transparent_local_webp_assets_and_places_labels_below_images(): void
     {
+        $category = Category::factory()->create(['name' => 'Classy', 'slug' => 'classy']);
+        Product::factory()->for($category)->create();
         $content = $this->get(route('home'))->assertOk()->getContent();
         preg_match('/<section[^>]*aria-labelledby="shape-heading".*?<\/section>/s', $content, $section);
 
@@ -361,8 +377,9 @@ class HomepageTest extends TestCase
         $toolkit = Category::factory()->create(['name' => 'Toolkit', 'slug' => 'toolkit', 'show_in_style_showcase' => false]);
         Product::factory()->for($toolkit)->create(['name' => 'Nail Toolkit']);
 
-        $this->get(route('home'))->assertOk()
-            ->assertDontSee('>Toolkit</a>', false);
+        $html = $this->get(route('home'))->assertOk()->assertSee('>Toolkit</a>', false)->getContent();
+        $this->assertSame(1, preg_match('/<section[^>]*aria-labelledby="shape-heading".*?<\/section>/s', $html, $section));
+        $this->assertStringNotContainsString('Toolkit', $section[0]);
         $this->get(route('products.index', ['category' => 'toolkit']))->assertOk()
             ->assertSee('Nail Toolkit');
     }

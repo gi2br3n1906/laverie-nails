@@ -44,7 +44,7 @@ class CategoryController extends Controller
     {
         $this->categoryService->update(
             $category,
-            $request->safe()->only(['name', 'slug', 'show_in_style_showcase']),
+            $request->safe()->only(['name', 'show_in_style_showcase']),
             $request->file('cover_image'),
             $request->boolean('remove_cover_image'),
         );

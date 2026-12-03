@@ -42,8 +42,14 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        ViewFacade::composer('components.storefront.footer', function (View $view): void {
-            $view->with('footerCategorySlugs', Category::query()->pluck('slug')->all());
+        ViewFacade::composer(['components.storefront.navbar', 'components.storefront.footer'], function (View $view): void {
+            $attributes = request()->attributes;
+
+            if (! $attributes->has('shopCategories')) {
+                $attributes->set('shopCategories', Category::query()->orderBy('id')->get(['id', 'name', 'slug']));
+            }
+
+            $view->with('shopCategories', $attributes->get('shopCategories'));
         });
     }
 }

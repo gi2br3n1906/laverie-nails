@@ -80,15 +80,9 @@
         <div class="mx-auto max-w-screen-2xl">
             <div class="text-center"><h2 class="font-display text-4xl tracking-wide text-[#0C1C39] sm:text-6xl" id="shape-heading">{{ __('ui.home.shop_by_style') }}</h2></div>
             <div class="mx-auto mt-12 flex max-w-5xl snap-x snap-mandatory scroll-smooth gap-4 overflow-x-auto overflow-y-hidden pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] md:grid md:grid-cols-5 md:gap-6 md:overflow-visible md:pb-0">
-                @forelse ($styleCategories as $category)
+                @foreach ($styleCategories as $category)
                     <x-storefront.shape-card :name="$category->name" :category="$category->slug" :cover-url="$category->coverUrl()" />
-                @empty
-                    <x-storefront.shape-card name="Classy" />
-                    <x-storefront.shape-card name="Coquette" />
-                    <x-storefront.shape-card name="Y2K" />
-                    <x-storefront.shape-card name="Floral" />
-                    <x-storefront.shape-card name="Grunge" />
-                @endforelse
+                @endforeach
             </div>
         </div>
     </section>

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Facades\Storage;
 
 class Category extends Model
@@ -33,13 +34,37 @@ class Category extends Model
 
     public function coverUrl(): ?string
     {
-        if (filled($this->cover_image_path)) {
-            return Storage::disk('public')->url($this->cover_image_path);
+        $disk = Storage::disk('public');
+        if (filled($this->cover_image_path) && $disk->exists($this->cover_image_path)) {
+            return $disk->url($this->cover_image_path);
         }
 
         $path = 'images/styles/'.$this->slug.'.webp';
 
-        return is_file(public_path($path)) ? asset($path) : null;
+        if (is_file(public_path($path))) {
+            return asset($path);
+        }
+
+        $images = $this->productImages()
+            ->where('products.is_active', true)
+            ->orderBy('products.id')
+            ->orderByDesc('product_images.is_primary')
+            ->orderBy('product_images.sequence')
+            ->orderBy('product_images.id');
+
+        foreach ($images->cursor() as $image) {
+            if (filled($image->image_path) && $disk->exists($image->image_path)) {
+                return $disk->url($image->image_path);
+            }
+        }
+
+        return null;
+    }
+
+    /** @return HasManyThrough<ProductImage, Product, $this> */
+    private function productImages(): HasManyThrough
+    {
+        return $this->hasManyThrough(ProductImage::class, Product::class);
     }
 
     /** @return HasMany<Product, $this> */

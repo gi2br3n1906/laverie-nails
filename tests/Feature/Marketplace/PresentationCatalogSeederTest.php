@@ -161,7 +161,9 @@ class PresentationCatalogSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseCount('categories', 0);
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(['Ethereal', 'Coquette', 'Grunge', 'Romantic', 'Futuristic'], Category::query()->orderBy('id')->pluck('name')->all());
         $this->assertDatabaseCount('products', 0);
         $this->assertDatabaseCount('coupons', 0);
         $this->assertDatabaseCount('catalog_reviews', 0);

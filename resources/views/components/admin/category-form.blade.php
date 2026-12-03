@@ -19,7 +19,7 @@
 <div class="mt-6">
     <label class="text-sm font-semibold" for="cover_image">Gambar cover kategori</label>
     <x-file-upload name="cover_image" accept="image/png,image/jpeg,image/webp"
-        :existing-url="$category?->coverUrl()" hint="JPG, PNG, atau WebP, maksimal 10 MB." />
+        :existing-url="$category?->cover_image_path ? $category->coverUrl() : null" hint="JPG, PNG, atau WebP, maksimal 10 MB." />
     <x-input-error :messages="$errors->get('cover_image')" />
     @if ($category?->cover_image_path)
         <label class="mt-3 flex items-center gap-2 text-sm">

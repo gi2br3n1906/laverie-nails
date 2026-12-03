@@ -43,6 +43,38 @@ class CategoryCrudTest extends TestCase
         $this->assertModelMissing($category);
     }
 
+    public function test_renaming_a_category_updates_both_shop_menus_and_resolves_slug_collisions(): void
+    {
+        $category = Category::factory()->create(['name' => 'Classy', 'slug' => 'classy']);
+        Category::factory()->create(['name' => 'Existing style', 'slug' => 'ethereal']);
+        $toolkit = Category::factory()->create(['name' => 'Toolkit', 'slug' => 'toolkit', 'show_in_style_showcase' => false]);
+        $product = Product::factory()->for($category)->create(['name' => 'Pearl Set']);
+        $oldUrl = route('products.index', ['category' => 'classy']);
+
+        $this->get(route('home'))->assertOk()->assertSee($oldUrl, false);
+        $this->actingAs($this->admin())->put(route('admin.categories.update', $category), ['name' => 'Ethereal'])
+            ->assertRedirect(route('admin.categories.index'))->assertSessionHasNoErrors();
+
+        $this->assertSame('ethereal-2', $category->refresh()->slug);
+        $newUrl = route('products.index', ['category' => 'ethereal-2']);
+        $html = $this->get(route('products.index'))->assertOk()->assertDontSee($oldUrl, false)->getContent();
+
+        foreach (['navigation', 'footer'] as $location) {
+            $this->assertSame(1, preg_match('/data-shop-category-links="'.$location.'">(.*?)<\/div>/s', $html, $menu));
+            preg_match_all('/href="([^"]+)">([^<]+)<\/a>/', $menu[1], $links);
+            $this->assertSame([
+                route('home').'#pretty-picks',
+                $newUrl,
+                route('products.index', ['category' => 'ethereal']),
+                route('products.index', ['category' => $toolkit->slug]),
+            ], array_slice($links[1], 0, 4));
+            $this->assertSame(['Pretty Picks', 'Ethereal', 'Existing style', 'Toolkit'], array_slice($links[2], 0, 4));
+        }
+
+        $this->get($newUrl)->assertOk()->assertSee($product->name);
+        $this->get($oldUrl)->assertUnprocessable();
+    }
+
     public function test_category_name_and_slug_must_be_unique(): void
     {
         Category::factory()->create(['name' => 'Classy', 'slug' => 'classy']);

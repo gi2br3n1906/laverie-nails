@@ -50,6 +50,10 @@ class CategoryService
 
         try {
             $updated = $this->database->transaction(function () use ($category, $attributes): Category {
+                if (isset($attributes['name']) && $attributes['name'] !== $category->name) {
+                    $attributes['slug'] = $this->uniqueSlug($category, $attributes['name']);
+                }
+
                 $category->update($attributes);
 
                 return $category->refresh();
@@ -76,6 +80,21 @@ class CategoryService
         $this->database->transaction(fn () => $category->delete());
         $this->discardCover($category->cover_image_path);
         Storage::disk(self::DISK)->delete($paths);
+    }
+
+    private function uniqueSlug(Category $category, string $name): string
+    {
+        $base = Str::slug($name) ?: 'category';
+        if (is_numeric($base)) {
+            $base = 'category-'.$base;
+        }
+
+        $slug = $base;
+        for ($suffix = 2; Category::query()->whereKeyNot($category->getKey())->where('slug', $slug)->exists(); $suffix++) {
+            $slug = $base.'-'.$suffix;
+        }
+
+        return $slug;
     }
 
     private function storeCover(UploadedFile $cover): string
