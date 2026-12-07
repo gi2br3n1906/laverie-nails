@@ -224,12 +224,12 @@ class HomepageTest extends TestCase
         $this->assertSame(1, substr_count($content, '>SIZING<'));
     }
 
-    public function test_homepage_has_no_inline_styles_or_inline_scripts(): void
+    public function test_homepage_has_no_inline_styles_and_keeps_json_ld_in_head(): void
     {
         $content = $this->get(route('home'))->assertOk()->getContent();
 
         $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $content);
-        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/i', $content);
+        $this->assertMatchesRegularExpression('/<script type="application\/ld\+json">.*?<\/script>/s', $content);
     }
 
     public function test_homepage_uses_only_active_database_banners_in_sequence_order(): void

@@ -11,11 +11,24 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Cache;
 
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(static fn (): mixed => self::clearSeoCache());
+        static::deleted(static fn (): mixed => self::clearSeoCache());
+    }
+
+    private static function clearSeoCache(): void
+    {
+        Cache::forget('seo.sitemap');
+        Cache::forget('seo.llms');
+    }
 
     /** @var list<string> */
     protected $fillable = [

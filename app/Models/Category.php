@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 class Category extends Model
@@ -19,6 +20,18 @@ class Category extends Model
 
     /** @var list<string> */
     protected $fillable = ['name', 'slug', 'cover_image_path', 'show_in_style_showcase'];
+
+    protected static function booted(): void
+    {
+        static::saved(static fn (): mixed => self::clearSeoCache());
+        static::deleted(static fn (): mixed => self::clearSeoCache());
+    }
+
+    private static function clearSeoCache(): void
+    {
+        Cache::forget('seo.sitemap');
+        Cache::forget('seo.llms');
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

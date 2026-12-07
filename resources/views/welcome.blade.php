@@ -1,4 +1,12 @@
-<x-layouts.storefront :title="__('ui.home.title')" overlay-navigation>
+<x-layouts.storefront :title="__('ui.home.title')" overlay-navigation :json-ld="[
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        ['@type' => 'Organization', 'name' => 'Laverie Nails', 'url' => url('/')],
+        ['@type' => 'WebSite', 'name' => 'Laverie Nails', 'url' => url('/'), 'potentialAction' => [
+            '@type' => 'SearchAction', 'target' => route('products.index').'?search={search_term_string}', 'query-input' => 'required name=search_term_string',
+        ]],
+    ],
+]">
     @php
         $heroBannerPath = 'images/hero-banner.png';
         $heroBannerVersion = substr(hash_file('sha256', public_path($heroBannerPath)), 0, 12);

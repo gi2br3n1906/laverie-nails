@@ -86,7 +86,7 @@ class CartViewTest extends TestCase
             ->assertSee('Add to Cart');
 
         $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $response->getContent());
-        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/i', $response->getContent());
+        $this->assertStringContainsString('"@type":"Product"', $response->getContent());
     }
 
     public function test_inactive_editorial_product_detail_is_not_publicly_visible(): void
@@ -108,7 +108,7 @@ class CartViewTest extends TestCase
             ->assertSee(route('checkout.create'), false);
 
         $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $response->getContent());
-        $this->assertDoesNotMatchRegularExpression('/<script(?![^>]*\bsrc=)[^>]*>/i', $response->getContent());
+        $this->assertStringNotContainsString('"@type":"Product"', $response->getContent());
     }
 
     public function test_measurements_page_uses_ajax_cart_drawer_toggle(): void

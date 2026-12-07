@@ -84,8 +84,8 @@ class InformationalPagesTest extends TestCase
             ->assertDontSee('banners/about.jpg')
             ->assertDontSee('banners/inactive-about.jpg');
 
-        $this->assertStringNotContainsString('images/hero-banner.png', $aboutResponse->getContent());
-        $this->assertStringNotContainsString('images/hero-banner.png', $faqResponse->getContent());
+        $this->assertStringNotContainsString('data-informational-hero-image" src="/images/hero-banner.png', $aboutResponse->getContent());
+        $this->assertStringNotContainsString('data-informational-hero-image" src="/images/hero-banner.png', $faqResponse->getContent());
     }
 
     public function test_about_and_faq_fall_back_when_no_active_placement_banner_exists(): void

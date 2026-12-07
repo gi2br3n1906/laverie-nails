@@ -8,7 +8,26 @@
     $hasVariants = ! empty($product->available_sizes) || ! empty($product->available_lengths);
 @endphp
 
-<x-layouts.storefront :title="$product->name">
+<x-layouts.storefront
+    :title="$product->name"
+    :description="trim(preg_replace('/\s+/', ' ', $product->description))"
+    :og-image="$product->primaryImage?->image_path ? Storage::disk('public')->url($product->primaryImage->image_path) : null"
+    :json-ld="[
+        '@context' => 'https://schema.org',
+        '@type' => 'Product',
+        'name' => $product->name,
+        'image' => $galleryImages->map(fn ($image) => Storage::disk('public')->url($image->image_path))->all(),
+        'description' => trim(preg_replace('/\s+/', ' ', $product->description)),
+        'brand' => ['@type' => 'Brand', 'name' => 'Laverie Nails'],
+        'category' => $product->category->name,
+        'offers' => [
+            '@type' => 'Offer',
+            'priceCurrency' => 'IDR',
+            'price' => (float) $product->price,
+            'availability' => $product->stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            'url' => route('storefront.products.show', $product),
+        ],
+    ]">
     <section class="mx-auto max-w-screen-2xl px-5 py-10 sm:px-8 sm:py-16 lg:px-12" aria-labelledby="product-heading">
         <a class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-stone-500 transition hover:text-[#0C1C39]" href="{{ url('/#collection') }}">
             <span aria-hidden="true">←</span> {{ __('ui.product.back_collection') }}

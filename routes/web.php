@@ -28,6 +28,7 @@ use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RegionController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StorefrontProductController;
 use App\Models\Measurement;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,8 @@ Route::get('/locale/{locale}', LocaleController::class)->name('locale.switch');
 Route::get('/healthz', HealthController::class)->name('healthz');
 Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->middleware('throttle:10,1')->name('newsletter.subscribe');
 Route::get('/readyz', HealthController::class)->name('readyz');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/llms.txt', [SeoController::class, 'llms'])->name('seo.llms');
 
 Route::get('/panduan', [InformationalPageController::class, 'guidance'])->name('guidance');
 Route::view('/privacy', 'privacy')->name('privacy');
